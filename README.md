@@ -12,6 +12,21 @@
   - 전송: [shramko-goggles-link](https://github.com/AndriiShramko/shramko-goggles-link) PR #134의 Goggles 2 / Integra 경로 (Virtual Flight, 약 50 fps)
   - Goggles 3는 shramko-goggles-link 본체로 같은 화면을 보낼 수 있다
 
+## 테스트 기록
+
+### 2026-12-04 웹캠 + 고글2 (성공)
+
+![웹캠 MR 테스트: 폰 화면의 마커 위에 가상 게이트 합성](docs/test-2026-12-04-webcam.jpg)
+
+| 항목 | 내용 |
+|---|---|
+| 장비 | Intel MacBook Pro 내장 웹캠, 폰 화면에 띄운 ArUco 마커 0번, DJI Goggles 2 (fw 01.11) |
+| 결과 | 마커 인식(MARKER OK) 유지, 가상 게이트 4개가 마커를 따라 움직임, **고글2 안에서 MR 화면 정상 표시** |
+| 전송 | bridge_goggles2.py, 약 47~52 fps, 끊김·멈춤 없음 |
+| 발견 | 마커를 세워 들면 게이트가 위로 쌓여 보임 → `--wall` 모드 추가 |
+
+하드웨어 다음 단계: [docs/HARDWARE.md](docs/HARDWARE.md)
+
 ## 구조
 
 ```
@@ -41,7 +56,7 @@ python orchestrator/bridge_goggles2.py     # 고글에서 More > DJI Virtual Fli
 
 ## 로드맵
 
-1. **드론 영상 입력**: 아날로그 타이니훕 + 5.8GHz UVC 수신기 (`--camera 1`), 화각·렌즈 왜곡 보정(카메라 캘리브레이션)
+1. **드론 영상 입력**: 아날로그 타이니훕 + 5.8GHz UVC 수신기 (`--camera 1`), 화각·렌즈 왜곡 보정(카메라 캘리브레이션). 장비 목록: [docs/HARDWARE.md](docs/HARDWARE.md)
 2. **추적 안정화**: 바닥 마커 여러 개(마커 맵), 마커가 안 보일 때 보간, 게이트 흔들림 필터
 3. **코스**: 코스 파일(JSON) 저장/불러오기, 코스 편집기, 드론에듀패스 웹 시뮬레이터와 코스 공유
 4. **게임**: 체크포인트, 베스트랩, 기록 저장, 동호회 리더보드
