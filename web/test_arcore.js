@@ -86,4 +86,10 @@ check('near-plane clipping keeps a gate that is half behind the camera', () => {
   assert(tr.projectPoly(q) === null || tr.projectPoly(q).length >= 3);
   const ahead = c.gates[1].bars()[0]; assert(tr.projectPoly(ahead).length === 4);
 });
+check('prediction carries the pose through a short blur gap', () => {
+  const c = new A.Course(A.BUILTIN.desk), tr = new A.Tracker(c, cam);
+  for (let k = 0; k < 5; k++) tr.update(detections(c, lookAt([0.02 * k, -0.3, 0.3], [0.02 * k, 0.12, 0])), k * 0.03);
+  assert.strictEqual(tr.update([], 0.18), 'holding');                     // 2 frames later, no marker
+  assert(Math.abs(tr.position()[0] - 0.12) < 0.02, tr.position());        // kept moving to x = 0.12
+});
 console.log(n + ' passed');

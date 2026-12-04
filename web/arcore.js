@@ -233,7 +233,7 @@
   const POSE_HOLD = 0.4, MAX_ERR_PX = 8, SMOOTH = 0.45;
 
   class Tracker {
-    constructor(course, cam) { this.course = course; this.cam = cam; this.pose = null; this.poseT = 0; this.seen = []; this.err = 0; }
+    constructor(course, cam) { this.course = course; this.cam = cam; this.pose = null; this.poseT = 0; this.seen = []; this.err = 0; this.vel = [0, 0, 0]; this.meas = null; }
     // detections: [{id, corners: [[u,v] x4]}] in camera pixels (TL, TR, BR, BL)
     update(detections, now) {
       const obj = [], img = [], frames = []; this.seen = [];
@@ -261,12 +261,22 @@
         const errPx = best ? best.e * this.cam.fx : Infinity;
         if (best && errPx < MAX_ERR_PX) {
           this.err = errPx;
-          this.pose = this.smooth(best.R, best.t, now); this.poseT = now;
+          this.pose = this.smooth(best.R, best.t, now);
+          const c = this.position();                      // velocity for short gaps (fast drone, blur)
+          if (this.meas && now - this.meas.t > 1e-3 && now - this.meas.t < POSE_HOLD) {
+            const v = mul(sub(c, this.meas.c), 1 / (now - this.meas.t));
+            this.vel = add(mul(this.vel, 0.5), mul(v, 0.5));
+          } else this.vel = [0, 0, 0];
+          this.meas = { c, t: now }; this.poseT = now;
           return 'tracking';
         }
       }
-      if (this.pose && now - this.poseT < POSE_HOLD) return 'holding';
-      this.pose = null; return 'lost';
+      if (this.pose && now - this.poseT < POSE_HOLD) {   // predict: keep moving at the last speed
+        const R = this.pose.R, c = add(this.meas.c, mul(this.vel, now - this.meas.t));
+        this.pose = { R, t: mul(mv(R, c), -1) };
+        return 'holding';
+      }
+      this.pose = null; this.meas = null; this.vel = [0, 0, 0]; return 'lost';
     }
     smooth(R, t, now) {
       if (!this.pose || now - this.poseT > POSE_HOLD) return { R, t };
@@ -308,7 +318,7 @@
       if (!this.lapStart) this.lapStart = now;
       const status = this.tracker.update(detections, now);
       let ni = this.nextGate();
-      if (this.tracker.pose && !this.edit && status === 'tracking' && ni !== null &&
+      if (this.tracker.pose && !this.edit && status !== 'lost' && ni !== null &&
         this.course.gates[ni].checkPass(this.tracker.position())) {
         ni = this.nextGate();
         if (ni === null) { this.laps.push(now - this.lapStart); this.say('LAP ' + this.laps[this.laps.length - 1].toFixed(2) + ' s', now); }
