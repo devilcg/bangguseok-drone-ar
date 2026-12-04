@@ -118,13 +118,21 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? 
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
 let courseData = null, course = null, tracker = null, session = null, calib = null, detector = null, running = false;
+let BUILT = ARCore.BUILTIN;
 
 // ---- courses ----
-function courseList() { return Object.assign({}, ARCore.BUILTIN, store.get('bgd-courses', {})); }
+function courseList() { return Object.assign({}, BUILT, store.get('bgd-courses', {})); }
+const GROUPS = [['desk', '책상 (마커 0번 눕혀서)'], ['wall', '세운 마커 (마커 0번 세워서)'], ['room', '방 (20cm 마커 4장)'], ['', '내 코스']];
+function groupOf(k, c) { if (!BUILT[k]) return ''; return k === 'desk_wall' || k.startsWith('wall') ? 'wall' : k.startsWith('room') ? 'room' : 'desk'; }
 function fillCourses(pick) {
   const list = courseList(), sel = $('courseSel');
   sel.innerHTML = '';
-  for (const k of Object.keys(list)) { const o = document.createElement('option'); o.value = k; o.textContent = (ARCore.BUILTIN[k] ? '' : '내 코스: ') + k; sel.appendChild(o); }
+  for (const [gk, gl] of GROUPS) {
+    const keys = Object.keys(list).filter(k => groupOf(k, list[k]) === gk); if (!keys.length) continue;
+    const og = document.createElement('optgroup'); og.label = gl;
+    for (const k of keys) { const o = document.createElement('option'); o.value = k; const c = list[k]; o.textContent = (c.title || k) + (c.level ? ' · ' + c.level : '') + ' · ' + c.gates.length + '개'; og.appendChild(o); }
+    sel.appendChild(og);
+  }
   sel.value = pick in list ? pick : 'desk';
 }
 function useCourse(data) {
@@ -243,7 +251,7 @@ function drawWorld() {
   for (const i of order) {
     const g = course.gates[i];
     ctx.fillStyle = session.edit && i === session.sel ? COLORS.sel : g.passed ? COLORS.ok : i === ni ? COLORS.next : COLORS.gate;
-    for (const q of g.bars()) { const p = q.map(X => tracker.project(X)); if (p.some(v => !v)) continue; poly(p); ctx.fill(); }
+    for (const q of g.bars()) { const p = tracker.projectPoly(q); if (!p) continue; poly(p); ctx.fill(); }
     const lp = tracker.project(g.top());
     if (lp) { ctx.font = '900 34px "Noto Sans KR",sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(i + 1, lp[0] - 10, lp[1]); ctx.fillText(i + 1, lp[0] - 10, lp[1]); }
   }
@@ -283,6 +291,14 @@ function goFull() { const el = $('stage'); (el.requestFullscreen || el.webkitReq
 $('full').onclick = goFull;
 
 fillCourses(store.get('bgd-last', 'desk')); useCourse(courseList()[$('courseSel').value]);
+(async () => {                                   // full course set from courses/ (GitHub Pages); built-ins stay as fallback
+  try {
+    const names = await (await fetch('courses/index.json')).json(), got = {};
+    await Promise.all(names.map(async n => { got[n] = await (await fetch('courses/' + encodeURIComponent(n) + '.json')).json(); }));
+    BUILT = Object.assign({}, ARCore.BUILTIN, got); const keep = $('courseSel').value; fillCourses(keep);
+    if (!(session && session.edit)) useCourse(courseList()[$('courseSel').value]);
+  } catch (e) {}
+})();
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listCams);
 listCams();
 if (typeof AR === 'undefined') alertBox('마커 인식 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');

@@ -266,6 +266,22 @@ class Tracker:
         flat = np.array([fwd[0], fwd[1], 0.0])
         return np.array([p[0], p[1]]), flat / (np.linalg.norm(flat) or 1.0)
 
+    def project_poly(self, pts, near=0.02):
+        """Polygon clipped against the camera's near plane, in pixels (None when nothing is in front)."""
+        R, t = self.pose
+        P = (R @ np.asarray(pts, float).T).T + t
+        out = []
+        for a, b in zip(P, np.roll(P, -1, axis=0)):
+            if a[2] >= near:
+                out.append(a)
+            if (a[2] >= near) != (b[2] >= near):
+                out.append(a + (b - a) * (near - a[2]) / (b[2] - a[2]))
+        if len(out) < 3:
+            return None
+        cam = np.array(out)
+        p, _ = cv2.projectPoints(cam, np.zeros(3), np.zeros(3), self.K, self.dist)
+        return p.reshape(-1, 2)
+
     def project(self, pts):
         R, t = self.pose
         cam = (R @ np.asarray(pts, float).T).T + t
@@ -289,7 +305,7 @@ def draw_gates(img, tracker, gates, next_i, selected=None):
         color = SELECTED_COLOR if i == selected else (
             PASSED_COLOR if g.passed else (NEXT_COLOR if i == next_i else GATE_COLOR))
         for quad in g.bars():
-            pts = tracker.project(quad)
+            pts = tracker.project_poly(quad)
             if pts is not None:
                 cv2.fillConvexPoly(overlay, pts.astype(np.int32), color, cv2.LINE_AA)
         label = tracker.project([g.top_point()])
