@@ -227,3 +227,16 @@ def test_calibration_recovers_focal_length(tmp_path):
     cal.save(tmp_path / 'calib.json', K2, np.zeros(5), (W, H), rms)
     Kl, dist, size = m.load_calib(tmp_path / 'calib.json')
     assert size == (W, H) and np.allclose(Kl, K2)
+
+
+def test_marker_cm_override_scales_one_marker_course():
+    c = m.Course.load(None, 1.0, marker_cm=50)
+    assert abs(c.data['markers'][0]['size'] - 0.5) < 1e-9 and abs(c.scale - 5.0) < 1e-9
+    room = m.Course.load(str(ROOT / 'courses' / 'room.json'), 1.0, marker_cm=30)
+    assert room.scale == 1.0 and all(abs(mk['size'] - 0.3) < 1e-9 for mk in room.data['markers'])
+
+
+def test_big_marker_courses_pass():
+    for name in ('big_oval', 'big_slalom', 'big_sprint', 'big_figure8', 'big_dive'):
+        d = json.loads((ROOT / 'courses' / (name + '.json')).read_text())
+        assert len(d['markers']) == 6 and all(mk['size'] == 0.5 for mk in d['markers'])
