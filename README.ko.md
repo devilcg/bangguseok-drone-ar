@@ -21,18 +21,19 @@
 
 ## 웹 버전 (설치 없이 바로)
 
-**https://devilcg.github.io/bangguseok-drone-ar/** — 크롬·사파리·엣지에서 열고 "카메라 시작"
+**https://devilcg.github.io/bangguseok-drone-ar/** — 크롬·사파리·엣지에서 열기 (화면 글자는 영어)
 
 - **카메라 시작 버튼 없음**: USB FPV 수신기를 꽂으면 자동으로 잡아서 켠다 (노트북 내장 카메라는 건너뜀, "노트북 카메라로 테스트" 버튼으로만 사용)
 - 마커를 잠깐 놓쳐도(빠른 비행, 블러) 0.4초 동안 직전 속도로 위치를 예측
 - 코스 선택, 게이트 편집(버튼·키보드), 내 코스 저장(브라우저), 코스 JSON 받기·열기
-- **마커 인쇄**: 코스에 필요한 마커를 실제 크기(mm)로 인쇄 — 인쇄 창에서 100% 크기로
+- **마커 인쇄**: 코스에 필요한 마커를 실제 크기(mm)로 인쇄 — 인쇄 창에서 100% 크기로. A4보다 큰 마커는 A4 여러 장으로 나눠 인쇄(붙여서 사용), 인쇄소용 PNG 받기도 가능
+- **마커 크기 선택**(10~100cm): 아날로그 드론은 빨라서 50cm 이상 큰 마커가 필요하다
 - calib.json(카메라 보정) 넣기, 화각·코스 배율 조절
 - "고글용 전체화면" 후 shramko-goggles-link / bridge_goggles2.py 로 고글에 전송
 - 파이썬 버전(mr_gates.py)과 같은 코스 파일·좌표계를 쓴다. 마커 인식은 [js-aruco2](https://github.com/damianofalcioni/js-aruco2)(MIT), 위치 계산·게이트·편집기는 `web/arcore.js`
 - 테스트: `node web/test_arcore.js` (위치 추정, 흔들림 필터, 게이트 통과, 편집기)
 
-## 코스 (17개)
+## 코스 (22개)
 
 ![코스 전체 위에서 본 모습](docs/courses.png)
 
@@ -57,8 +58,15 @@
 | 방 | 방 다이브 | 상급 | 5 | 높은 게이트 다음 바로 바닥 게이트. 높낮이 연습 |
 | 방 | 방 헤어핀 | 상급 | 7 | 앞으로 갔다가 180도 돌아오기를 두 번 |
 | 방 | 방 시케인 | 중급 | 6 | 짧은 간격으로 꺾이는 S자 4연속 |
+| 큰 마커 | Big oval | 입문 | 6 | 50cm 마커 6장을 2열 3줄, 1.2m 간격. 마커 둘레 쉬운 타원 |
+| 큰 마커 | Big slalom | 초급 | 7 | 마커 줄을 따라 슬라롬 |
+| 큰 마커 | Big sprint | 중급 | 8 | 긴 직선 + 넓은 게이트: 빠르게 날기 |
+| 큰 마커 | Big figure-8 | 중급 | 10 | 마커 전체 위로 긴 8자 |
+| 큰 마커 | Big dive | 상급 | 8 | 높은 게이트·낮은 게이트가 번갈아 나오는 타원 |
 
-- 같은 마커 배치(책상 = 마커 0번 눕힘, 세운 마커 = 마커 0번 세움, 방 = 20cm 마커 4장)를 쓰는 코스끼리는 마커를 다시 놓을 필요 없이 바로 바꿔 탈 수 있다.
+- 웹 화면의 코스 이름은 영어다 (예: 책상 기본 = Desk basic, 방 헤어핀 = Room hairpin).
+- **아날로그 드론은 빨라서 작은 마커는 블러로 놓친다**: 큰 마커 코스(50cm 6장)를 쓰거나 "Printed marker size"를 크게. 수치와 부품: [docs/PARTS.ko.md](docs/PARTS.ko.md)
+- 같은 마커 배치(책상 = 마커 0번 눕힘, 세운 마커 = 마커 0번 세움, 방 = 20cm 마커 4장, 큰 마커 = 50cm 6장)를 쓰는 코스끼리는 마커를 다시 놓을 필요 없이 바로 바꿔 탈 수 있다.
 - 새 코스 만들기: 웹/파이썬 편집 모드에서 직접 놓거나, `tools/make_courses.py`에 경로를 추가하고 `python tools/make_courses.py && python tools/course_sheet.py` (겹침·통과 가능 여부 자동 검사)
 
 ## 테스트 기록
@@ -74,7 +82,7 @@
 | 전송 | bridge_goggles2.py, 약 47~52 fps, 끊김·멈춤 없음 |
 | 발견 | 마커를 세워 들면 게이트가 위로 쌓여 보임 → `--wall` 모드 추가 |
 
-하드웨어 다음 단계: [docs/HARDWARE.ko.md](docs/HARDWARE.ko.md)
+하드웨어 다음 단계: [docs/HARDWARE.ko.md](docs/HARDWARE.ko.md) · 부품 리스트(가격·링크): [docs/PARTS.ko.md](docs/PARTS.ko.md)
 
 ## 구조
 
@@ -94,6 +102,8 @@ python mr_gates.py --print-markers                      # 코스에 필요한 �
 python mr_gates.py --fullscreen                          # 기본 코스 courses/desk.json (마커를 책상에 눕혀서)
 python mr_gates.py --course courses/desk_wall.json       # 마커를 세워서 (폰을 들거나 벽에 붙여서)
 python mr_gates.py --course courses/room.json --print-markers   # 방 코스: 20cm 마커 4장
+python mr_gates.py --course courses/big_sprint.json --camera 1 --fullscreen   # 큰 마커 코스: 50cm 6장
+python mr_gates.py --marker-cm 50 --print-markers        # 어떤 코스든 마커를 50cm로
 ```
 
 다른 터미널에서 고글로 전송 (Goggles 2, shramko-goggles-link 폴더에서):
@@ -101,7 +111,7 @@ python mr_gates.py --course courses/room.json --print-markers   # 방 코스: 20
 python orchestrator/bridge_goggles2.py     # 고글에서 More > DJI Virtual Flight
 ```
 
-옵션: `--camera 1` (USB FPV 수신기), `--calib calib.json` (광각 FPV 카메라 보정), `--scale 2` (코스 키우기, 마커 크기는 그대로), `--hfov 70` (보정 없을 때 화각), `--edit` (편집 모드로 시작).
+옵션: `--camera 1` (USB FPV 수신기), `--calib calib.json` (광각 FPV 카메라 보정), `--scale 2` (코스 키우기, 마커 크기는 그대로), `--hfov 70` (보정 없을 때 화각), `--marker-cm 50` (인쇄한 마커 크기, 마커 1장 코스는 게이트도 같이 커짐), `--edit` (편집 모드로 시작).
 
 ### 플레이 키
 q 종료 · r 랩 다시 · f 전체화면 · e 편집 모드

@@ -55,7 +55,8 @@ aside{display:grid;gap:14px;align-content:start}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
 .card h3{margin:0 0 10px;font-size:15px;color:var(--dim);font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-.row label{flex:1 1 110px;color:var(--dim);font-size:14px}
+.row label,.row .lbl{flex:1 1 110px;color:var(--dim);font-size:14px}
+.row .pick{flex:1 1 140px}
 .row select,.row input{flex:1 1 140px}
 .keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .keys button{padding:0 4px;font-size:14px}
@@ -84,14 +85,18 @@ aside{display:grid;gap:14px;align-content:start}
   </div>
   <div class="card">
    <h3>Course files and markers</h3>
-   <div class="row"><button id="printBtn">Print markers</button><button id="dlCourse">Download course JSON</button></div>
-   <div class="row"><label for="loadCourse">Open course JSON</label><input type="file" id="loadCourse" accept=".json,application/json"></div>
+   <div class="row"><label for="mkSize">Printed marker size</label><select id="mkSize"><option value="">Course default</option><option>10</option><option>20</option><option>30</option><option>40</option><option>50</option><option>60</option><option>80</option><option>100</option></select></div>
+   <p class="hint" id="mkHint">Fast analog flying needs big markers: 50 cm or more. Bigger markers are seen from farther away and through more motion blur.</p>
+   <div class="row" style="margin-top:8px"><button id="printBtn">Print markers (A4)</button><button id="pngBtn">Marker images (PNG)</button></div>
+   <p class="hint">Markers wider than an A4 page print as tiles: cut along the dashed line and tape them together. For 50 cm and up, a print shop is easier: send the PNG, matte paper, A1 or a custom 60 × 60 cm sheet (A2 only fits up to 40 cm).</p>
+   <div class="row"><button id="dlCourse">Download course JSON</button></div>
+   <div class="row"><span class="lbl">Course JSON</span><button type="button" class="pick" data-for="loadCourse">Open course JSON…</button><input type="file" id="loadCourse" accept=".json,application/json" hidden></div>
   </div>
   <div class="card">
    <h3>Camera settings</h3>
    <div class="row"><label for="hfov">Field of view (°)</label><input type="number" id="hfov" value="70" min="30" max="170" step="1"></div>
    <div class="row"><label for="scale">Course scale</label><input type="number" id="scale" value="1" min="0.1" max="50" step="0.1"></div>
-   <div class="row"><label for="calibFile">calib.json</label><input type="file" id="calibFile" accept=".json"></div>
+   <div class="row"><span class="lbl">Calibration</span><button type="button" class="pick" data-for="calibFile">Open calib.json…</button><input type="file" id="calibFile" accept=".json" hidden></div>
    <p class="hint">For wide-angle FPV cameras, load a calib.json made with tools/calibrate.py so gates slide less.</p>
   </div>
  </aside>
@@ -100,7 +105,10 @@ aside{display:grid;gap:14px;align-content:start}
 <div id="printSheet" hidden></div>
 <style>
 @media print{body>*:not(#printSheet){display:none!important}#printSheet{display:block!important;color:#000;background:#fff}
- .mk{page-break-after:always;text-align:center;padding-top:15mm;font:14px sans-serif}.mk canvas{display:block;margin:0 auto 6mm;image-rendering:pixelated}}
+ @page{size:A4 portrait;margin:8mm}
+ .mk{page-break-after:always;font:11px sans-serif}.mk:last-child{page-break-after:auto}
+ .tile{position:relative;overflow:hidden;margin:0 0 3mm}.tile.cut{outline:0.3mm dashed #888}
+ .tile img{position:absolute;max-width:none;image-rendering:pixelated}}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/cv.js"></script>
@@ -122,8 +130,8 @@ let BUILT = ARCore.BUILTIN;
 
 // ---- courses ----
 function courseList() { return Object.assign({}, BUILT, store.get('bgd-courses', {})); }
-const GROUPS = [['desk', 'Desk (marker 0 flat)'], ['wall', 'Upright marker (marker 0 standing)'], ['room', 'Room (four 20 cm markers)'], ['', 'My courses']];
-function groupOf(k, c) { if (!BUILT[k]) return ''; return k === 'desk_wall' || k.startsWith('wall') ? 'wall' : k.startsWith('room') ? 'room' : 'desk'; }
+const GROUPS = [['desk', 'Desk (marker 0 flat)'], ['wall', 'Upright marker (marker 0 standing)'], ['room', 'Room (four 20 cm markers)'], ['big', 'Big markers, fast flying (six 50 cm)'], ['', 'My courses']];
+function groupOf(k, c) { if (!BUILT[k]) return ''; return k === 'desk_wall' || k.startsWith('wall') ? 'wall' : k.startsWith('room') ? 'room' : k.startsWith('big') ? 'big' : 'desk'; }
 function fillCourses(pick) {
   const list = courseList(), sel = $('courseSel');
   sel.innerHTML = '';
@@ -137,6 +145,15 @@ function fillCourses(pick) {
 }
 function useCourse(data) {
   courseData = JSON.parse(JSON.stringify(data));
+  const cm = +$('mkSize').value;                 // printed size override (cm), positions stay
+  if (cm) {
+    const before = courseData.markers.length === 1 ? courseData.markers[0].size : 0;
+    courseData.markers.forEach(m => { m.size = cm / 100; });
+    if (before) $('scale').value = +(cm / 100 / before).toFixed(2);   // one-marker course: the gates grow with the marker
+  }
+  const ms = courseData.markers, gap = Math.min(Infinity, ...ms.flatMap((a, i) => ms.slice(i + 1).map(b => Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]) * (+$('scale').value || 1))));
+  $('mkHint').textContent = ms.some(m => m.size * 1.17 > gap) ? 'These markers are too big for their spacing and would overlap: raise "Course scale" or pick a smaller size.'
+    : 'Fast analog flying needs big markers: 50 cm or more. Bigger markers are seen from farther away and through more motion blur.';
   $('courseNote').textContent = (courseData.note || '') + ' · markers ' + courseData.markers.map(m => '#' + m.id + ' ' + Math.round(m.size * 100) + ' cm').join(', ');
   rebuild();
 }
@@ -150,6 +167,12 @@ function rebuild() {
 }
 $('courseSel').onchange = e => { store.set('bgd-last', e.target.value); useCourse(courseList()[e.target.value]); };
 $('hfov').onchange = rebuild; $('scale').onchange = rebuild;
+$('mkSize').value = store.get('bgd-mk', '');
+$('mkSize').onchange = e => {
+  store.set('bgd-mk', e.target.value); const d = courseList()[$('courseSel').value];
+  if (!e.target.value && d.markers.length === 1) $('scale').value = 1;
+  useCourse(d);
+};
 $('loadCourse').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
@@ -174,20 +197,51 @@ $('dlCourse').onclick = () => {
   a.download = (d.name || 'course') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
 
+// file pickers: our own English buttons (the browser's own file button follows the computer's language)
+document.querySelectorAll('button.pick').forEach(b => {
+  const inp = $(b.dataset.for), label = b.textContent;
+  b.onclick = () => { inp.value = ''; inp.click(); };
+  inp.addEventListener('change', () => { b.textContent = inp.files[0] ? inp.files[0].name : label; });
+});
+
 // ---- marker printing (exact size in mm) ----
+// Marker image = black square (6 cells) + a white quiet zone of qCells on each side.
+function markerCanvas(id, cellPx, qCells) {
+  const bits = new AR.Dictionary('ARUCO_4X4_1000').codeList[id], c = document.createElement('canvas'), q = Math.round(cellPx * qCells);
+  c.width = c.height = 6 * cellPx + 2 * q; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.fillRect(q, q, 6 * cellPx, 6 * cellPx);
+  g.fillStyle = '#fff'; for (let i = 0; i < 16; i++) if (bits[i] === '1') g.fillRect(q + (1 + i % 4) * cellPx, q + (1 + Math.floor(i / 4)) * cellPx, cellPx, cellPx);
+  return c;
+}
+const TILE_W = 190, TILE_H = 268, QUIET = 0.2;  // mm per A4 page (8 mm margins + a label line); a 50 cm marker = 3x2 pages
 $('printBtn').onclick = () => {
-  const dic = new AR.Dictionary('ARUCO_4X4_1000'), sheet = $('printSheet'); sheet.innerHTML = '';
+  const sheet = $('printSheet'); sheet.innerHTML = '';
   for (const m of courseData.markers) {
-    const bits = dic.codeList[m.id], c = document.createElement('canvas'); c.width = c.height = 8 * 40;
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320); g.fillStyle = '#000'; g.fillRect(40, 40, 240, 240);
-    g.fillStyle = '#fff'; for (let i = 0; i < 16; i++) if (bits[i] === '1') g.fillRect(80 + (i % 4) * 40, 80 + Math.floor(i / 4) * 40, 40, 40);
-    const mm = m.size * 1000, box = document.createElement('div'); box.className = 'mk';
-    c.style.width = c.style.height = (mm * 8 / 6) + 'mm';                       // black square = size
-    box.appendChild(c);
-    box.appendChild(document.createTextNode('Marker #' + m.id + ' · black square ' + (mm / 10) + ' cm · ' + (m.plane === 'wall' ? 'stand upright' : 'lay flat on the floor') + ' · print at 100% scale'));
-    sheet.appendChild(box);
+    const mm = m.size * 1000, total = mm * (6 + 2 * QUIET) / 6, url = markerCanvas(m.id, 64, QUIET).toDataURL();
+    const how = (m.plane === 'wall' ? 'stand upright' : 'lay flat on the floor');
+    const cols = Math.ceil(total / TILE_W), rows = Math.ceil(total / TILE_H);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const box = document.createElement('div'); box.className = 'mk';
+      const tw = Math.min(TILE_W, total - c * TILE_W), th = Math.min(TILE_H, total - r * TILE_H);
+      const t = document.createElement('div'); t.className = 'tile' + (cols * rows > 1 ? ' cut' : '');
+      t.style.width = tw + 'mm'; t.style.height = th + 'mm';
+      const img = document.createElement('img'); img.src = url;
+      img.style.width = img.style.height = total + 'mm'; img.style.left = -c * TILE_W + 'mm'; img.style.top = -r * TILE_H + 'mm';
+      t.appendChild(img); box.appendChild(t);
+      box.appendChild(document.createTextNode('Marker #' + m.id + ' · black square ' + (mm / 10) + ' cm · ' + how + ' · print at 100% scale'
+        + (cols * rows > 1 ? ' · page row ' + (r + 1) + ' col ' + (c + 1) + ' of ' + rows + '×' + cols + ' · trim on the dashed line, tape in order, lay on a light surface' : '')));
+      sheet.appendChild(box);
+    }
   }
   sheet.hidden = false; try { window.print(); } catch (e) {} setTimeout(() => { sheet.hidden = true; }, 500);
+};
+$('pngBtn').onclick = async () => {               // for print shops: 2100 px image, label says the real size
+  for (const m of courseData.markers) {
+    const a = document.createElement('a'); a.href = markerCanvas(m.id, 300, 0.5).toDataURL('image/png');
+    a.download = 'marker_' + m.id + '_black_square_' + Math.round(m.size * 100) + 'cm.png'; a.click();
+    await new Promise(r => setTimeout(r, 400));
+  }
+  toast('Print each PNG so the black square is ' + courseData.markers.map(m => Math.round(m.size * 100) + ' cm').filter((v, i, a) => a.indexOf(v) === i).join(' / ') + ' wide (the white edge is extra)');
 };
 
 // ---- video input: the drone receiver, found by itself ----

@@ -17,9 +17,11 @@ Started by the Cheonan-Asan drone club AeroRush FPV (Korea) / DroneEduPass.
 
 - **No start button**: plug in a USB 5.8 GHz FPV receiver and the picture comes up by itself. Built-in laptop
   cameras are skipped (a "test with laptop camera" button is there for testing without a drone).
-- 17 built-in courses, a gate editor (buttons or keyboard), your own courses saved in the browser,
+- 22 built-in courses (including a **Big markers** set for fast analog flying), a gate editor (buttons or keyboard), your own courses saved in the browser,
   course JSON download / upload.
-- **Print markers** at their true size (mm) straight from the page — print at 100 %.
+- **Print markers** at their true size (mm) straight from the page — print at 100 %. Markers wider than A4
+  are split into A4 tiles to tape together, or download PNGs for a print shop.
+- **Printed marker size** option (10-100 cm): fast analog drones need 50 cm or bigger markers.
 - Camera calibration (`calib.json`), field of view and course scale settings.
 - Short tracking gaps (fast flight, motion blur) are bridged by predicting the camera's motion for 0.4 s.
 - Press "full screen for goggles", then send the screen to the goggles (below).
@@ -47,12 +49,12 @@ webcam (testing)       ─┐   ArUco markers → camera pose (PnP + smoothing)
 - Course files and gate editor, several markers for big areas, jitter filter, outlier rejection, near-plane clipping.
 - Camera calibration tool (ChArUco) for wide FPV lenses.
 - Web version (GitHub Pages) and Python version share the same course files.
-- **Not yet flown with a real drone camera.** See [docs/HARDWARE.md](docs/HARDWARE.md) for the parts list and
-  the expected marker sizes.
+- **Not yet flown with a real drone camera.** Parts list with prices: [docs/PARTS.md](docs/PARTS.md); background and
+  marker-size tests: [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ![Webcam test: virtual gates on a marker shown on a phone](docs/test-2026-12-04-webcam.jpg)
 
-## Courses (17)
+## Courses (22)
 
 ![All courses from above](docs/courses.png)
 
@@ -77,9 +79,15 @@ Magenta = gate on the floor, blue = raised up to 50 cm, yellow = higher. White s
 | Room | room_climb | medium | 12 | Two laps, climbing |
 | Room | room_dive | hard | 5 | High gate, then straight down to a floor gate |
 | Room | room_hairpin | hard | 7 | Two 180-degree turns |
+| Big markers | big_oval | starter | 6 | Six 50 cm markers, 2 columns x 3 rows, 1.2 m apart; easy oval |
+| Big markers | big_slalom | easy | 7 | Slalom up the marker strip |
+| Big markers | big_sprint | medium | 8 | Long straights, wide gates: fly fast |
+| Big markers | big_figure8 | medium | 10 | Long figure eight over the grid |
+| Big markers | big_dive | hard | 8 | Oval with high and low gates in turn |
 
-Courses that share a marker layout (desk, upright, room) can be switched without moving markers.
-In-app course titles and notes are in Korean for now; translations are welcome.
+Courses that share a marker layout (desk, upright, room, big) can be switched without moving markers.
+**Fast analog drones lose small markers to motion blur**: use the Big markers set (six 50 cm markers) or
+pick a bigger "Printed marker size". Numbers and parts: [docs/PARTS.md](docs/PARTS.md).
 
 ## Python version
 
@@ -89,10 +97,13 @@ python mr_gates.py --print-markers                      # marker PNGs for the co
 python mr_gates.py --fullscreen                         # courses/desk.json by default
 python mr_gates.py --course courses/desk_wall.json      # upright marker
 python mr_gates.py --course courses/room.json --camera 1 --calib calib.json --fullscreen
+python mr_gates.py --course courses/big_sprint.json --camera 1 --fullscreen   # six 50 cm markers
+python mr_gates.py --marker-cm 50 --print-markers       # any course with 50 cm markers
 ```
 
 Options: `--camera N` (USB FPV receivers show up as a camera), `--calib calib.json`, `--scale 2`
-(bigger course, markers keep their printed size), `--hfov 70` (field of view without calibration), `--edit`.
+(bigger course, markers keep their printed size), `--hfov 70` (field of view without calibration), `--marker-cm 50` (printed marker size; a one-marker
+course grows its gates with it), `--edit`.
 
 Keys: `q` quit, `r` restart lap, `f` full screen, `e` edit mode.
 

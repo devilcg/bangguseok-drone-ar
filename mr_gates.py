@@ -133,10 +133,14 @@ class Course:
         self.gates = [Gate(g, scale) for g in data['gates']]
 
     @classmethod
-    def load(cls, path, scale=1.0):
-        if path is None:
-            return cls(json.loads(json.dumps(DEFAULT_COURSE)), scale)
-        return cls(json.loads(Path(path).read_text(encoding='utf-8')), scale)
+    def load(cls, path, scale=1.0, marker_cm=None):
+        data = json.loads(json.dumps(DEFAULT_COURSE)) if path is None else json.loads(Path(path).read_text(encoding='utf-8'))
+        if marker_cm:                     # printed size override; a one-marker course grows its gates with it
+            if len(data['markers']) == 1 and scale == 1.0:
+                scale = marker_cm / 100 / data['markers'][0]['size']
+            for mk in data['markers']:
+                mk['size'] = marker_cm / 100
+        return cls(data, scale)
 
     def save(self, path):
         self.data['gates'] = [g.spec for g in self.gates]
@@ -474,13 +478,15 @@ def main():
     ap.add_argument('--camera', type=int, default=0, help='camera index (USB FPV receivers show up as one)')
     ap.add_argument('--scale', type=float, default=1.0, help='scale gate positions and sizes (markers keep '
                                                              'their printed size)')
+    ap.add_argument('--marker-cm', type=float, help='printed marker size in cm for every marker (50+ for fast '
+                                                      'analog flying); a one-marker course scales its gates with it')
     ap.add_argument('--hfov', type=float, default=70.0, help='camera horizontal field of view without --calib')
     ap.add_argument('--calib', help='calib.json from tools/calibrate.py (needed for wide FPV lenses)')
     ap.add_argument('--edit', action='store_true', help='start in edit mode')
     ap.add_argument('--fullscreen', action='store_true')
     ap.add_argument('--print-markers', action='store_true', help='write marker_<id>.png for the course and exit')
     args = ap.parse_args()
-    course = Course.load(args.course, args.scale)
+    course = Course.load(args.course, args.scale, args.marker_cm)
     if args.print_markers:
         for path, m in make_markers(course.data, '.'):
             print('wrote %s  (id %d, print %.0f cm wide, %s)' % (path, m['id'], m['size'] * 100, m.get('plane', 'floor')))
