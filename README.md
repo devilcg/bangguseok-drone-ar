@@ -89,6 +89,16 @@ Courses that share a marker layout (desk, upright, room, big) can be switched wi
 **Fast analog drones lose small markers to motion blur**: use the Big markers set (six 50 cm markers) or
 pick a bigger "Printed marker size". Numbers and parts: [docs/PARTS.md](docs/PARTS.md).
 
+### Setting up the Big markers courses (fast analog flying)
+
+1. Pick a Big course, then **Print markers (A4)** (each 50 cm marker = 6 A4 pages: trim on the dashed lines,
+   tape in order) or **Marker images (PNG)** for a print shop (A1 or 60 × 60 cm, matte; A2 is too small).
+2. Check with a ruler that each black square is 50 cm, and glue it to foam board.
+3. Lay them on the floor in 2 columns x 3 rows, 1.2 m apart: 0-1 front row, 2-3 middle, 4-5 back.
+4. Light the room as brightly as you can (less motion blur), then fly. All five Big courses use the same layout.
+
+If the page still shows an old version after an update, reload with Cmd+Shift+R (Mac) or Ctrl+Shift+R.
+
 ## Python version
 
 ```bash
