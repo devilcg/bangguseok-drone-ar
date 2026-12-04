@@ -1,4 +1,4 @@
-/* 방구석 드론 AR 시뮬레이터 - web core (no DOM): course, camera pose from ArUco markers, gates, editor.
+/* Bangguseok Drone AR Simulator - web core (no DOM): course, camera pose from ArUco markers, gates, editor.
    Same model as mr_gates.py. World: metres, x right, y forward, z up, floor z = 0.
    Works in the browser (window.ARCore) and in Node (module.exports) for tests. */
 (function (root) {
@@ -93,15 +93,15 @@
 
   // ---------- course ----------
   const BUILTIN = {
-    desk: { name: 'desk', note: '책상 데모: 마커 0번(10cm)을 책상에 눕혀 두기',
+    desk: { name: 'desk', note: 'Desk demo: lay marker 0 (10 cm) flat on the desk',
       markers: [{ id: 0, size: 0.10, pos: [0, 0, 0], plane: 'floor', yaw: 0 }],
       gates: [{ pos: [0, 0.08], yaw: 0, w: 0.16, h: 0.16 }, { pos: [0.18, 0.5], yaw: 30, w: 0.16, h: 0.16 },
         { pos: [-0.1, 0.8], yaw: -20, w: 0.16, h: 0.16 }, { pos: [0.1, 1.1], yaw: 0, w: 0.2, h: 0.2 }] },
-    desk_wall: { name: 'desk_wall', note: '마커 0번(10cm)을 세워서 (폰 화면, 벽, 모니터). 게이트는 카메라 쪽에 선다',
+    desk_wall: { name: 'desk_wall', note: 'Stand marker 0 (10 cm) upright (phone screen, wall, monitor). Gates stand toward the camera',
       markers: [{ id: 0, size: 0.10, pos: [0, 0, 0.12], plane: 'wall', yaw: 0 }],
       gates: [{ pos: [0, -0.15], yaw: 0, w: 0.16, h: 0.16 }, { pos: [0.15, -0.45], yaw: 20, w: 0.16, h: 0.16 },
         { pos: [-0.12, -0.75], yaw: -20, w: 0.18, h: 0.18 }] },
-    room: { name: 'room', note: '방 코스: 20cm 마커 4장을 바닥에 1.5m 간격 사각형으로 (0 출발, 1 오른쪽, 2 앞, 3 오른쪽 앞)',
+    room: { name: 'room', note: 'Room course: four 20 cm markers on the floor in a 1.5 m square (0 start, 1 right, 2 ahead, 3 right-ahead)',
       markers: [0, 1, 2, 3].map(i => ({ id: i, size: 0.2, pos: [(i % 2) * 1.5, Math.floor(i / 2) * 1.5, 0], plane: 'floor', yaw: 0 })),
       gates: [{ pos: [0.75, 0.6], yaw: 0, w: 0.5, h: 0.5, z0: 0.2 }, { pos: [1.6, 2.2], yaw: 60, w: 0.5, h: 0.5, z0: 0.3 },
         { pos: [0.6, 2.6], yaw: 180, w: 0.5, h: 0.5, z0: 0.4 }, { pos: [-0.3, 1.2], yaw: 220, w: 0.6, h: 0.6, z0: 0.2 }] },
@@ -333,11 +333,11 @@
       if (!this.edit) return;
       const g = this.sel !== null && gates[this.sel] ? gates[this.sel].spec : null;
       if (k === 'g') {
-        if (!this.tracker.pose) { this.say('마커가 안 보여서 게이트를 놓을 수 없어요', now); return; }
+        if (!this.tracker.pose) { this.say('No marker in view, cannot place a gate', now); return; }
         const { p, fwd } = this.tracker.lookPoint(5 * sc);
         const size = gates.length ? gates[gates.length - 1].spec.w : 0.16;
         gates.push(new Gate({ pos: [+(p[0] / sc).toFixed(3), +(p[1] / sc).toFixed(3)], yaw: Math.round(Math.atan2(-fwd[0], fwd[1]) * 180 / Math.PI), w: size, h: size }, sc));
-        this.sel = gates.length - 1; this.say('게이트 ' + gates.length + ' 추가', now); return;
+        this.sel = gates.length - 1; this.say('Gate ' + gates.length + ' added', now); return;
       }
       if (k === 'n' && gates.length) { this.sel = this.sel === null ? 0 : (this.sel + 1) % gates.length; return; }
       if (!g) return;
