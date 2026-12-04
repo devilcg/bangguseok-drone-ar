@@ -106,7 +106,7 @@ aside{display:grid;gap:14px;align-content:start}
 <script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/cv.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/aruco.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/dictionaries/aruco_4x4_1000.js"></script>
-<script src="web/arcore.js"></script>
+<script src="web/arcore.js?v=2"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -321,8 +321,8 @@ $('full').onclick = goFull;
 fillCourses(store.get('bgd-last', 'desk')); useCourse(courseList()[$('courseSel').value]);
 (async () => {                                   // full course set from courses/ (GitHub Pages); built-ins stay as fallback
   try {
-    const names = await (await fetch('courses/index.json')).json(), got = {};
-    await Promise.all(names.map(async n => { got[n] = await (await fetch('courses/' + encodeURIComponent(n) + '.json')).json(); }));
+    const names = await (await fetch('courses/index.json', { cache: 'no-cache' })).json(), got = {};
+    await Promise.all(names.map(async n => { got[n] = await (await fetch('courses/' + encodeURIComponent(n) + '.json', { cache: 'no-cache' })).json(); }));
     BUILT = Object.assign({}, ARCore.BUILTIN, got); const keep = $('courseSel').value; fillCourses(keep);
     if (!(session && session.edit)) useCourse(courseList()[$('courseSel').value]);
   } catch (e) {}
