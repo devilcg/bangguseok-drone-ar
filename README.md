@@ -1,168 +1,193 @@
-# 방구석 드론 AR 시뮬레이터 (bangguseok-drone-ar)
+# Bangguseok Drone AR Simulator (bangguseok-drone-ar)
 
-실제 FPV 카메라 영상 위에 **가상 게이트**를 합성해서 **DJI 고글 안에서** 보며 비행 연습하는 MR(혼합현실) 시뮬레이터.
-배경은 내 방 그대로, 게이트만 가상. 게이트를 사서 세울 필요도, 부딪혀서 부서질 것도 없다.
+*"Bangguseok" (방구석) means "the corner of your room" in Korean.* [한국어 README](README.ko.md)
 
-천안·아산 드론동호회 에어로러쉬FPV / 드론에듀패스 프로젝트.
+A mixed-reality FPV trainer: the **real camera picture** of your drone with **virtual race gates** drawn on top,
+watched **inside your DJI goggles**. Your room stays real, only the gates are virtual: no gates to buy,
+set up or break.
 
-## 지금 되는 것 (2026-12-05)
+**Open source (MIT), and anyone is welcome to develop it.** Fork it, add courses, improve tracking,
+port it to new goggles or receivers, and send a pull request. See [Contributing](#contributing).
 
-- 웹캠 영상 + ArUco 마커 기준 가상 게이트 합성, 통과 판정, 랩타임·베스트랩 (`mr_gates.py`)
-- **코스 파일**(courses/*.json)과 **게이트 편집기**: 카메라로 바닥을 보며 게이트 놓기·돌리기·옮기기·높이기·저장
-- **마커 여러 장**으로 넓은 공간 추적 (하나만 보여도 됨), 흔들림 필터, 잘못된 인식 거르기
-- **카메라 보정 도구** (tools/calibrate.py, ChArUco) — 광각 FPV 카메라용
-- 화면을 DJI Goggles 2로 전송해 **고글 안에서 MR 화면 확인 완료** (Intel Mac, macOS 26.5.2, Goggles 2 fw 01.11)
-  - 전송: [shramko-goggles-link](https://github.com/AndriiShramko/shramko-goggles-link) PR #134의 Goggles 2 / Integra 경로 (Virtual Flight, 약 50 fps)
-  - Goggles 3는 shramko-goggles-link 본체로 같은 화면을 보낼 수 있다
+Started by the Cheonan-Asan drone club AeroRush FPV (Korea) / DroneEduPass.
 
-## 웹 버전 (설치 없이 바로)
+## Try it now (web, no install)
 
-**https://devilcg.github.io/bangguseok-drone-ar/** — 크롬·사파리·엣지에서 열고 "카메라 시작"
+**https://devilcg.github.io/bangguseok-drone-ar/** — open in Chrome, Edge or Safari.
 
-- **카메라 시작 버튼 없음**: USB FPV 수신기를 꽂으면 자동으로 잡아서 켠다 (노트북 내장 카메라는 건너뜀, "노트북 카메라로 테스트" 버튼으로만 사용)
-- 마커를 잠깐 놓쳐도(빠른 비행, 블러) 0.4초 동안 직전 속도로 위치를 예측
-- 코스 선택, 게이트 편집(버튼·키보드), 내 코스 저장(브라우저), 코스 JSON 받기·열기
-- **마커 인쇄**: 코스에 필요한 마커를 실제 크기(mm)로 인쇄 — 인쇄 창에서 100% 크기로
-- calib.json(카메라 보정) 넣기, 화각·코스 배율 조절
-- "고글용 전체화면" 후 shramko-goggles-link / bridge_goggles2.py 로 고글에 전송
-- 파이썬 버전(mr_gates.py)과 같은 코스 파일·좌표계를 쓴다. 마커 인식은 [js-aruco2](https://github.com/damianofalcioni/js-aruco2)(MIT), 위치 계산·게이트·편집기는 `web/arcore.js`
-- 테스트: `node web/test_arcore.js` (위치 추정, 흔들림 필터, 게이트 통과, 편집기)
+- **No start button**: plug in a USB 5.8 GHz FPV receiver and the picture comes up by itself. Built-in laptop
+  cameras are skipped (a "test with laptop camera" button is there for testing without a drone).
+- 17 built-in courses, a gate editor (buttons or keyboard), your own courses saved in the browser,
+  course JSON download / upload.
+- **Print markers** at their true size (mm) straight from the page — print at 100 %.
+- Camera calibration (`calib.json`), field of view and course scale settings.
+- Short tracking gaps (fast flight, motion blur) are bridged by predicting the camera's motion for 0.4 s.
+- Press "full screen for goggles", then send the screen to the goggles (below).
 
-## 코스 (17개)
+## How it works
 
-![코스 전체 위에서 본 모습](docs/courses.png)
+```
+[camera]                      [PC / Mac / browser]                         [goggles]
+webcam (testing)       ─┐   ArUco markers → camera pose (PnP + smoothing)
+5.8 GHz USB receiver   ─┼─▶ virtual gates + pass detection + lap timer  ─▶  screen sent over USB
+(analog whoop)         ─┘   1920x1080 full-screen picture                   Goggles 2 / Integra: bridge_goggles2.py
+                                                                             Goggles 3: shramko-goggles-link
+```
 
-마젠타 = 바닥 게이트, 파랑 = 50cm 이하 공중, 노랑 = 그보다 높은 게이트, 흰 사각형 = 마커
+- Printed **ArUco markers** (4x4_50) lie on the floor (or stand on a wall). Every visible marker of the course
+  gives the camera pose; one is enough, more give a steadier picture over a bigger area.
+- Gates live in a **course file** in world coordinates (metres, x right, y forward, z up, floor z = 0).
+- The picture reaches the goggles through **[shramko-goggles-link](https://github.com/AndriiShramko/shramko-goggles-link)**:
+  its Goggles 3 path, or the Goggles 2 / Integra path ([PR #134](https://github.com/AndriiShramko/shramko-goggles-link/pull/134), Virtual Flight mode, ~50 fps live).
 
-| 장소 | 코스 | 난이도 | 게이트 | 설명 |
+## Status (2026-12-05)
+
+- Webcam + markers + virtual gates, pass detection, lap and best-lap times — **seen live inside DJI Goggles 2**
+  (Intel Mac, macOS 26.5.2, Goggles 2 firmware 01.11, 47-52 fps, no stutter).
+- Course files and gate editor, several markers for big areas, jitter filter, outlier rejection, near-plane clipping.
+- Camera calibration tool (ChArUco) for wide FPV lenses.
+- Web version (GitHub Pages) and Python version share the same course files.
+- **Not yet flown with a real drone camera.** See [docs/HARDWARE.md](docs/HARDWARE.md) for the parts list and
+  the expected marker sizes.
+
+![Webcam test: virtual gates on a marker shown on a phone](docs/test-2026-12-04-webcam.jpg)
+
+## Courses (17)
+
+![All courses from above](docs/courses.png)
+
+Magenta = gate on the floor, blue = raised up to 50 cm, yellow = higher. White squares are markers.
+
+| Setup | Course | Level | Gates | Description |
 |---|---|---|---|---|
-| 책상 | 책상 기본 | 입문 | 4 | 마커 0번(10cm)을 책상에 눕혀 두기. 앞으로 쭉 4개 |
-| 책상 | 책상 슬라롬 | 초급 | 6 | 좌우로 흔들며 6개. 마커 0번을 책상에 눕혀서 |
-| 책상 | 책상 8자 | 중급 | 12 | 마커를 가운데 두고 8자로 한 바퀴 |
-| 책상 | 책상 계단 | 중급 | 6 | 게이트가 한 칸씩 높아진다. 카메라를 들어 올리며 통과 |
-| 책상 | 책상 나선 | 상급 | 8 | 마커를 중심으로 바깥으로 도는 나선 |
-| 책상 | 책상 터널 | 초급 | 5 | 가까이 붙은 게이트 5개를 일직선으로 쭉 |
-| 세운 마커 | 세운 마커 기본 | 입문 | 3 | 마커 0번(10cm)을 세워서 (폰 화면, 벽, 모니터). 게이트는 카메라 쪽에 선다 |
-| 세운 마커 | 세운 마커 지그재그 | 초급 | 5 | 마커를 향해 지그재그로 다가가기 |
-| 세운 마커 | 세운 마커 사다리 | 중급 | 6 | 마커 쪽으로 다가가며 높이가 오르내린다 |
-| 방 | 방 기본 | 입문 | 4 | 20cm 마커 4장을 바닥에 1.5m 간격 사각형으로 (0 출발, 1 오른쪽, 2 앞, 3 오른쪽 앞) |
-| 방 | 방 타원 레이스 | 초급 | 8 | 마커 사각형 바깥을 타원으로 도는 레이스 트랙 |
-| 방 | 방 슬라롬 | 초급 | 6 | 앞으로 가며 좌우 슬라롬 6개 |
-| 방 | 방 8자 | 중급 | 12 | 마커 사각형 위로 8자 비행 |
-| 방 | 방 나선 상승 | 중급 | 12 | 사각형을 두 바퀴 돌며 점점 높아진다 |
-| 방 | 방 다이브 | 상급 | 5 | 높은 게이트 다음 바로 바닥 게이트. 높낮이 연습 |
-| 방 | 방 헤어핀 | 상급 | 7 | 앞으로 갔다가 180도 돌아오기를 두 번 |
-| 방 | 방 시케인 | 중급 | 6 | 짧은 간격으로 꺾이는 S자 4연속 |
+| Desk | desk | starter | 4 | Marker 0 (10 cm) flat on the desk, four gates straight ahead |
+| Desk | desk_slalom | easy | 6 | Left-right slalom |
+| Desk | desk_tunnel | easy | 5 | Five close gates in a straight line |
+| Desk | desk_figure8 | medium | 12 | Figure eight around the marker |
+| Desk | desk_stairs | medium | 6 | Each gate a step higher |
+| Desk | desk_spiral | hard | 8 | Outward spiral around the marker |
+| Upright marker | desk_wall | starter | 3 | Marker 0 (10 cm) upright (phone screen, wall, monitor); gates stand toward the camera |
+| Upright marker | wall_zigzag | easy | 5 | Zigzag toward the marker |
+| Upright marker | wall_ladder | medium | 6 | Heights go up and down on the way in |
+| Room | room | starter | 4 | Four 20 cm markers on the floor in a 1.5 m square (0 start, 1 right, 2 ahead, 3 right-ahead) |
+| Room | room_oval | easy | 8 | Oval race track around the marker square |
+| Room | room_slalom | easy | 6 | Slalom going forward |
+| Room | room_chicane | medium | 6 | Four tight S-bends |
+| Room | room_figure8 | medium | 12 | Figure eight over the markers |
+| Room | room_climb | medium | 12 | Two laps, climbing |
+| Room | room_dive | hard | 5 | High gate, then straight down to a floor gate |
+| Room | room_hairpin | hard | 7 | Two 180-degree turns |
 
-- 같은 마커 배치(책상 = 마커 0번 눕힘, 세운 마커 = 마커 0번 세움, 방 = 20cm 마커 4장)를 쓰는 코스끼리는 마커를 다시 놓을 필요 없이 바로 바꿔 탈 수 있다.
-- 새 코스 만들기: 웹/파이썬 편집 모드에서 직접 놓거나, `tools/make_courses.py`에 경로를 추가하고 `python tools/make_courses.py && python tools/course_sheet.py` (겹침·통과 가능 여부 자동 검사)
+Courses that share a marker layout (desk, upright, room) can be switched without moving markers.
+In-app course titles and notes are in Korean for now; translations are welcome.
 
-## 테스트 기록
-
-### 2026-12-04 웹캠 + 고글2 (성공)
-
-![웹캠 MR 테스트: 폰 화면의 마커 위에 가상 게이트 합성](docs/test-2026-12-04-webcam.jpg)
-
-| 항목 | 내용 |
-|---|---|
-| 장비 | Intel MacBook Pro 내장 웹캠, 폰 화면에 띄운 ArUco 마커 0번, DJI Goggles 2 (fw 01.11) |
-| 결과 | 마커 인식(MARKER OK) 유지, 가상 게이트 4개가 마커를 따라 움직임, **고글2 안에서 MR 화면 정상 표시** |
-| 전송 | bridge_goggles2.py, 약 47~52 fps, 끊김·멈춤 없음 |
-| 발견 | 마커를 세워 들면 게이트가 위로 쌓여 보임 → `--wall` 모드 추가 |
-
-하드웨어 다음 단계: [docs/HARDWARE.md](docs/HARDWARE.md)
-
-## 구조
-
-```
-[카메라]                      [PC / Mac]                               [고글]
-웹캠 (지금)          ─┐   ArUco 마커 → 카메라 위치·자세 (solvePnP)
-5.8GHz USB 수신기    ─┼─▶ 가상 게이트 렌더링 + 통과 판정 + HUD   ─▶  화면 전송
-(아날로그 훕, 다음)  ─┘   1920x1080 전체화면 창                      Goggles 2: bridge_goggles2.py
-                                                                      Goggles 3: shramko-goggles-link
-```
-
-## 실행
+## Python version
 
 ```bash
 pip install opencv-contrib-python numpy
-python mr_gates.py --print-markers                      # 코스에 필요한 마커 PNG (desk: 0번 10cm)
-python mr_gates.py --fullscreen                          # 기본 코스 courses/desk.json (마커를 책상에 눕혀서)
-python mr_gates.py --course courses/desk_wall.json       # 마커를 세워서 (폰을 들거나 벽에 붙여서)
-python mr_gates.py --course courses/room.json --print-markers   # 방 코스: 20cm 마커 4장
+python mr_gates.py --print-markers                      # marker PNGs for the course
+python mr_gates.py --fullscreen                         # courses/desk.json by default
+python mr_gates.py --course courses/desk_wall.json      # upright marker
+python mr_gates.py --course courses/room.json --camera 1 --calib calib.json --fullscreen
 ```
 
-다른 터미널에서 고글로 전송 (Goggles 2, shramko-goggles-link 폴더에서):
-```bash
-python orchestrator/bridge_goggles2.py     # 고글에서 More > DJI Virtual Flight
-```
+Options: `--camera N` (USB FPV receivers show up as a camera), `--calib calib.json`, `--scale 2`
+(bigger course, markers keep their printed size), `--hfov 70` (field of view without calibration), `--edit`.
 
-옵션: `--camera 1` (USB FPV 수신기), `--calib calib.json` (광각 FPV 카메라 보정), `--scale 2` (코스 키우기, 마커 크기는 그대로), `--hfov 70` (보정 없을 때 화각), `--edit` (편집 모드로 시작).
+Keys: `q` quit, `r` restart lap, `f` full screen, `e` edit mode.
 
-### 플레이 키
-q 종료 · r 랩 다시 · f 전체화면 · e 편집 모드
+### Gate editor (`e`)
 
-### 게이트 만들기 (편집 모드, `e`)
-카메라로 바닥을 보면서 게이트를 놓는다.
+Point the camera at the floor and place gates.
 
-| 키 | 동작 |
+| Key | Action |
 |---|---|
-| g | 카메라 화면 가운데가 바닥과 만나는 곳에 게이트 추가 (카메라를 향하게) |
-| n | 다음 게이트 선택 (선택된 게이트는 파란색) |
-| [ ] | 15도씩 회전 |
-| i k j l | 앞·뒤·왼쪽·오른쪽으로 5cm 이동 |
-| u o | 높이 내리기·올리기 (공중 게이트) |
-| - = | 작게·크게 |
-| x | 삭제 |
-| s | 코스 저장 (`--course` 파일, 없으면 courses/my_course.json) |
+| g | Add a gate where the centre of the picture meets the floor (facing the camera) |
+| n | Select next gate (selected gate is blue) |
+| [ ] | Turn 15 degrees |
+| i k j l | Move 5 cm forward / back / left / right |
+| u o | Lower / raise (floating gates) |
+| - = | Smaller / bigger |
+| x | Delete |
+| s | Save the course (`--course` file, or `courses/my_course.json`) |
 
-### 코스 파일 (courses/*.json)
+### Course file
+
 ```json
 {
   "markers": [{"id": 0, "size": 0.20, "pos": [0, 0, 0], "plane": "floor", "yaw": 0}],
   "gates":   [{"pos": [0.75, 0.6], "yaw": 0, "w": 0.5, "h": 0.5, "z0": 0.2}]
 }
 ```
-- 단위 m. x 오른쪽, y 앞, z 위. `plane`: `floor`(눕힘) 또는 `wall`(세움, 카메라 쪽을 봄).
-- 마커는 여러 장 넣을수록 넓은 공간에서 안정적이다. 보이는 마커 전부로 위치를 계산하고, 하나만 보여도 된다.
-- 마커는 인쇄한 실제 크기(`size`)를 정확히 적고, 바닥에 놓은 위치를 줄자로 맞춘다.
+Metres. `plane`: `floor` (lying flat) or `wall` (upright, facing the camera). Write the true printed `size`
+and place markers with a tape measure. New courses: place them in the editor, or add a path to
+`tools/make_courses.py` and run `python tools/make_courses.py && python tools/course_sheet.py`
+(checks for overlapping gates and that every gate can be flown in order).
 
-### 카메라 보정 (FPV 광각 카메라)
+### Camera calibration (wide FPV lenses)
+
 ```bash
-python tools/calibrate.py --print-board      # charuco_board.png 를 A4로 인쇄, 한 칸 크기를 자로 재기
-python tools/calibrate.py --camera 1 --square 0.035   # 여러 각도로 보여주고 space 12번 이상, c 로 저장
-python mr_gates.py --camera 1 --calib calib.json
+python tools/calibrate.py --print-board                 # charuco_board.png on A4, measure one square
+python tools/calibrate.py --camera 1 --square 0.035     # 12+ views (space), then c to save calib.json
 ```
 
-### 테스트 (웹캠 없이)
+## Sending the picture to the goggles
+
+1. Full screen the simulator window (web: "full screen for goggles", Python: `--fullscreen` or `f`).
+2. DJI Goggles 3: run [shramko-goggles-link](https://github.com/AndriiShramko/shramko-goggles-link).
+3. DJI Goggles 2 / Integra: `python orchestrator/bridge_goggles2.py` from shramko-goggles-link
+   ([PR #134](https://github.com/AndriiShramko/shramko-goggles-link/pull/134)), then on the goggles open More > DJI Virtual Flight.
+4. HDMI-input goggles or a monitor work too: just show the window.
+
+## Tests (no camera needed)
+
 ```bash
-pip install pytest && python -m pytest -q tests
+pip install pytest && python -m pytest -q tests        # Python: pose (1 / 4 / upright markers), filter, gates, editor, calibration
+node web/test_arcore.js                                  # Web core: pose, filter, prediction, clipping, editor
+python tools/detect_range.py                             # how far a 640x480 analog picture sees a marker
 ```
-가상 카메라로 마커를 그려서 위치 추정(마커 1장·4장·세운 마커), 흔들림 필터, 게이트 통과, 편집·저장, 보정까지 확인한다.
 
-![가상 카메라로 그린 방 코스: 마커 4장 인식, 공중 게이트](docs/synthetic-room.jpg)
+## Roadmap
 
-## 로드맵
+- [x] Webcam + marker + virtual gates, live in Goggles 2 (2026-12-04)
+- [x] Course files, several markers, jitter filter, gate editor, floating gates, calibration tool (2026-12-05)
+- [x] Web version on GitHub Pages, 17 courses, receiver auto-detect, motion prediction (2026-12-05)
+- [ ] **Real drone camera**: analog whoop + 5.8 GHz UVC receiver ([docs/HARDWARE.md](docs/HARDWARE.md))
+- [ ] Measure end-to-end latency (camera to goggles)
+- [ ] Fast flight: fuse the drone's gyro (ELRS telemetry) between marker sightings
+- [ ] Game: checkpoint arrows, saved best laps, club leaderboard, multiplayer ghosts
+- [ ] English / multi-language UI
 
-- [x] 웹캠 + 마커 1장 + 가상 게이트, 고글2 출력 (12/04)
-- [x] 코스 파일, 마커 여러 장, 흔들림 필터, 게이트 편집기, 공중 게이트, 카메라 보정 도구 (12/05)
-- [x] 웹 버전 (GitHub Pages, 설치 없이 브라우저에서) (12/05)
-- [x] 코스 17개 (책상·세운 마커·방, 입문~상급), 가까운 게이트 잘림 없이 그리기 (12/05)
-- [ ] **드론 영상 입력**: 아날로그 타이니훕 + 5.8GHz UVC 수신기 (웹은 꽂으면 자동 인식) → 장비·마커 크기: [docs/HARDWARE.md](docs/HARDWARE.md)
-- [ ] 빠른 비행: 드론 자이로(ELRS 텔레메트리) 합치기
-- [ ] 지연 측정 (카메라 → 고글 end-to-end)
-- [ ] 게임: 체크포인트 순서 표시, 베스트랩 저장, 동호회 리더보드
-- [ ] 드론에듀패스 웹 시뮬레이터와 코스 공유
+## Contributing
 
-## 비슷한 프로젝트 (2026-12 조사)
+Anyone can develop this project — pilots, students, programmers, and people driving an AI coding agent.
 
-| 프로젝트 | 방식 | 우리와 차이 |
+- **Fork, branch, pull request.** Small, focused PRs with a short note on how you tested them (camera, receiver,
+  goggles, OS) are easiest to merge.
+- **Good first contributions**: new courses (JSON), English translations of the UI and course notes, test reports
+  with your receiver / camera / goggles, marker-size measurements from real flights.
+- **Bigger ones**: better tracking for fast flight (gyro fusion, optical flow), fisheye calibration, a 3D gate
+  renderer, other goggles and video systems (HDZero, Walksnail, OpenIPC), multiplayer.
+- Run the tests above before sending a PR. Keep the course file format compatible between web and Python.
+- Questions and ideas: open an issue.
+
+## Similar projects (survey, 2026-12)
+
+| Project | Approach | Difference |
 |---|---|---|
-| [Edgybees Drone Prix AR](https://www.dji.com/newsroom/news/edgybees-launches-the-first-augmented-reality-game-for-dji-drone-users) (2017) | DJI Mobile SDK, 폰 화면에 가상 장애물 | 팬텀/매빅용 폰 앱, FPV 고글 아님, 현재 사실상 중단 |
-| [Parrot AR.Race 2](https://apps.apple.com/us/app/id547160291) | AR.Drone 2.0, 바닥 태그로 코스 | 장난감 드론 전용, 구형 |
-| [Mixed Reality Drone Racing (Hackaday)](https://hackaday.io/project/186632) | Unity + ROS, 드론 위치추정으로 가상 게이트 | 연구용 커스텀 드론, 고글 출력 없음 |
-| [Quadditch (Virginia Tech)](https://par.nsf.gov//servlets/purl/10389306) | AR/FPV 멀티플레이 게임 | 연구·교육용 |
-| [Drone Sim XR](https://www.meta.com/experiences/drone-sim-xr/23919242984379524/), Liftoff XR, Sky Runner, DVR Simulator MR | Meta Quest 3 패스스루 | **가상 드론**을 내 방에서 날림 (실제 드론 아님) |
-| saqoosha OVX (인스타 릴스) | 아날로그 FPV 프레임에서 게이트 코너 인식 | 자율비행 연구 데모 |
+| Edgybees Drone Prix AR (2017) | DJI Mobile SDK, virtual obstacles on the phone screen | Phantom/Mavic phone app, not FPV goggles, inactive |
+| Parrot AR.Race 2 | AR.Drone 2.0, floor tags as course | Toy drone only, discontinued |
+| Mixed Reality Drone Racing (Hackaday) | Unity + ROS, gates from the drone's position estimate | Custom research drone, no goggles output |
+| Quadditch (Virginia Tech) | AR/FPV multiplayer game | Research / education |
+| Drone Sim XR, Liftoff XR, Sky Runner, DVR Simulator MR | Meta Quest 3 passthrough | Virtual drone in your room, not a real one |
 
-**우리 차별점**: 실제 드론 + **DJI 고글(Goggles 2/3) 안에서** MR + 저가 장비(웹캠/아날로그 수신기 + 노트북) + 한국 드론 교육(드론에듀패스, 동호회) 연계. 같은 조합의 공개 프로젝트는 찾지 못했다.
+What is different here: a **real drone**, mixed reality **inside DJI goggles** (2 / Integra / 3), **cheap parts**
+(webcam or analog receiver + laptop), and a **browser version** anyone can open.
+
+## License and credits
+
+- MIT — see [LICENSE](LICENSE).
+- Marker detection on the web: [js-aruco2](https://github.com/damianofalcioni/js-aruco2) (MIT), loaded from jsDelivr.
+- Python version: OpenCV (Apache-2.0).
+- Goggles transport: [shramko-goggles-link](https://github.com/AndriiShramko/shramko-goggles-link) (AGPL-3.0) by Andrii Shramko and contributors,
+  and [goggles-bridge](https://github.com/Ammaar-Alam/goggles-bridge) (GPL-3.0) by Ammaar Alam; used as separate programs, not bundled here.
