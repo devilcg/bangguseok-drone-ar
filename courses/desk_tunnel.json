@@ -1,8 +1,8 @@
 {
  "name": "desk_tunnel",
- "title": "책상 터널",
- "level": "초급",
- "note": "가까이 붙은 게이트 5개를 일직선으로 쭉",
+ "title": "Desk tunnel",
+ "level": "Easy",
+ "note": "5 close gates in a straight line",
  "markers": [
   {
    "id": 0,

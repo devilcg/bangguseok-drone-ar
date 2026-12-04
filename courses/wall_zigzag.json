@@ -1,8 +1,8 @@
 {
  "name": "wall_zigzag",
- "title": "세운 마커 지그재그",
- "level": "초급",
- "note": "마커를 향해 지그재그로 다가가기",
+ "title": "Upright marker zigzag",
+ "level": "Easy",
+ "note": "Zigzag toward the marker",
  "markers": [
   {
    "id": 0,

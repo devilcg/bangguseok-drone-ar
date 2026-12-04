@@ -1,8 +1,8 @@
 {
  "name": "desk_slalom",
- "title": "책상 슬라롬",
- "level": "초급",
- "note": "좌우로 흔들며 6개. 마커 0번을 책상에 눕혀서",
+ "title": "Desk slalom",
+ "level": "Easy",
+ "note": "6 gates weaving left and right. Marker 0 flat on the desk",
  "markers": [
   {
    "id": 0,

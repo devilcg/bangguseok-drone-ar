@@ -1,8 +1,8 @@
 {
  "name": "desk_wall",
- "title": "세운 마커 기본",
- "level": "입문",
- "note": "마커 0번(10cm)을 세워서 (폰 화면, 벽, 모니터). 게이트는 카메라 쪽에 선다",
+ "title": "Upright marker basic",
+ "level": "Beginner",
+ "note": "Stand marker 0 (10 cm) upright (phone screen, wall, monitor). Gates stand toward the camera",
  "markers": [
   {
    "id": 0,

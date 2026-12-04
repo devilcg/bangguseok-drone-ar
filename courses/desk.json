@@ -1,8 +1,8 @@
 {
  "name": "desk",
- "title": "책상 기본",
- "level": "입문",
- "note": "마커 0번(10cm)을 책상에 눕혀 두기. 앞으로 쭉 4개",
+ "title": "Desk basic",
+ "level": "Beginner",
+ "note": "Lay marker 0 (10 cm) flat on the desk. 4 gates straight ahead",
  "markers": [
   {
    "id": 0,

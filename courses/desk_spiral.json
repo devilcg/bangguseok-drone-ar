@@ -1,8 +1,8 @@
 {
  "name": "desk_spiral",
- "title": "책상 나선",
- "level": "상급",
- "note": "마커를 중심으로 바깥으로 도는 나선",
+ "title": "Desk spiral",
+ "level": "Hard",
+ "note": "A spiral winding outward around the marker",
  "markers": [
   {
    "id": 0,

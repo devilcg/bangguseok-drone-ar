@@ -1,8 +1,8 @@
 {
  "name": "desk_stairs",
- "title": "책상 계단",
- "level": "중급",
- "note": "게이트가 한 칸씩 높아진다. 카메라를 들어 올리며 통과",
+ "title": "Desk stairs",
+ "level": "Medium",
+ "note": "Each gate is one step higher. Lift the camera as you go",
  "markers": [
   {
    "id": 0,

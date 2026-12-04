@@ -1,8 +1,8 @@
 {
  "name": "wall_ladder",
- "title": "세운 마커 사다리",
- "level": "중급",
- "note": "마커 쪽으로 다가가며 높이가 오르내린다",
+ "title": "Upright marker ladder",
+ "level": "Medium",
+ "note": "Height goes up and down as you approach the marker",
  "markers": [
   {
    "id": 0,

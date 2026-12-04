@@ -1,8 +1,8 @@
 {
  "name": "desk_figure8",
- "title": "책상 8자",
- "level": "중급",
- "note": "마커를 가운데 두고 8자로 한 바퀴",
+ "title": "Desk figure-8",
+ "level": "Medium",
+ "note": "One figure-8 lap around the marker",
  "markers": [
   {
    "id": 0,
