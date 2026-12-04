@@ -11,7 +11,8 @@ import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-LEVEL = {'입문': 'start', '초급': 'easy', '중급': 'mid', '상급': 'hard'}
+LEVEL = {'Beginner': 'start', 'Easy': 'easy', 'Medium': 'mid', 'Hard': 'hard',
+         '입문': 'start', '초급': 'easy', '중급': 'mid', '상급': 'hard'}
 
 
 def cell(c, name, S=360):

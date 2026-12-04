@@ -33,43 +33,43 @@ def add(key, title, level, note, markers, gates):
 
 ds = 0.16
 # ---- desk (marker 0 flat, 10 cm) ----
-add("desk", "책상 기본", "입문", "마커 0번(10cm)을 책상에 눕혀 두기. 앞으로 쭉 4개", DESK,
+add("desk", "Desk basic", "Beginner", "Lay marker 0 (10 cm) flat on the desk. 4 gates straight ahead", DESK,
     gates_on([(0, 0.08), (0.18, 0.5), (-0.1, 0.8), (0.1, 1.1)], ds))
-add("desk_slalom", "책상 슬라롬", "초급", "좌우로 흔들며 6개. 마커 0번을 책상에 눕혀서", DESK,
+add("desk_slalom", "Desk slalom", "Easy", "6 gates weaving left and right. Marker 0 flat on the desk", DESK,
     gates_on([(0.12 * (-1) ** i, 0.15 + 0.2 * i) for i in range(6)], ds))
-add("desk_figure8", "책상 8자", "중급", "마커를 가운데 두고 8자로 한 바퀴", DESK,
+add("desk_figure8", "Desk figure-8", "Medium", "One figure-8 lap around the marker", DESK,
     gates_on([(0.4 * math.sin(t), 0.55 + 0.3 * math.sin(2 * t)) for t in np.linspace(math.pi / 12, 2 * math.pi + math.pi / 12, 12, endpoint=False)], 0.14, closed=True))
-add("desk_stairs", "책상 계단", "중급", "게이트가 한 칸씩 높아진다. 카메라를 들어 올리며 통과", DESK,
+add("desk_stairs", "Desk stairs", "Medium", "Each gate is one step higher. Lift the camera as you go", DESK,
     gates_on([(0, 0.15 + 0.18 * i, 0.04 * i) for i in range(6)], ds))
-add("desk_spiral", "책상 나선", "상급", "마커를 중심으로 바깥으로 도는 나선", DESK,
+add("desk_spiral", "Desk spiral", "Hard", "A spiral winding outward around the marker", DESK,
     gates_on([((0.12 + 0.05 * i) * math.sin(i * 1.0), (0.12 + 0.05 * i) * math.cos(i * 1.0) + 0.05) for i in range(1, 9)], 0.14))
-add("desk_tunnel", "책상 터널", "초급", "가까이 붙은 게이트 5개를 일직선으로 쭉", DESK,
+add("desk_tunnel", "Desk tunnel", "Easy", "5 close gates in a straight line", DESK,
     gates_on([(0, 0.2 + 0.11 * i) for i in range(5)], 0.18))
 # ---- wall (marker 0 upright) ----
-add("desk_wall", "세운 마커 기본", "입문", "마커 0번(10cm)을 세워서 (폰 화면, 벽, 모니터). 게이트는 카메라 쪽에 선다", WALL,
+add("desk_wall", "Upright marker basic", "Beginner", "Stand marker 0 (10 cm) upright (phone screen, wall, monitor). Gates stand toward the camera", WALL,
     gates_on([(0, -0.15), (0.15, -0.45), (-0.12, -0.75)], ds))
-add("wall_zigzag", "세운 마커 지그재그", "초급", "마커를 향해 지그재그로 다가가기", WALL,
+add("wall_zigzag", "Upright marker zigzag", "Easy", "Zigzag toward the marker", WALL,
     gates_on([(0.14 * (-1) ** i, -0.95 + 0.17 * i) for i in range(5)][::1], ds))
-add("wall_ladder", "세운 마커 사다리", "중급", "마커 쪽으로 다가가며 높이가 오르내린다", WALL,
+add("wall_ladder", "Upright marker ladder", "Medium", "Height goes up and down as you approach the marker", WALL,
     gates_on([(0, -0.9 + 0.15 * i, [0, 0.05, 0.1, 0.05, 0, 0.05][i]) for i in range(6)], ds))
 # ---- room (4 markers 20 cm, 1.5 m square) ----
 rs = 0.5
-add("room", "방 기본", "입문", "20cm 마커 4장을 바닥에 1.5m 간격 사각형으로 (0 출발, 1 오른쪽, 2 앞, 3 오른쪽 앞)", ROOM,
+add("room", "Room basic", "Beginner", "Four 20 cm markers on the floor in a 1.5 m square (0 start, 1 right, 2 ahead, 3 right-ahead)", ROOM,
     [{"pos": [0.75, 0.6], "yaw": 0, "w": 0.5, "h": 0.5, "z0": 0.2}, {"pos": [1.6, 2.2], "yaw": 60, "w": 0.5, "h": 0.5, "z0": 0.3},
      {"pos": [0.6, 2.6], "yaw": 180, "w": 0.5, "h": 0.5, "z0": 0.4}, {"pos": [-0.3, 1.2], "yaw": 220, "w": 0.6, "h": 0.6, "z0": 0.2}])
-add("room_oval", "방 타원 레이스", "초급", "마커 사각형 바깥을 타원으로 도는 레이스 트랙", ROOM,
+add("room_oval", "Room oval race", "Easy", "An oval race track around the marker square", ROOM,
     gates_on([(0.75 + 1.3 * math.sin(t), 0.75 - 1.2 * math.cos(t), 0.25) for t in np.linspace(0, 2 * math.pi, 8, endpoint=False)], rs, closed=True))
-add("room_slalom", "방 슬라롬", "초급", "앞으로 가며 좌우 슬라롬 6개", ROOM,
+add("room_slalom", "Room slalom", "Easy", "6 slalom gates going forward", ROOM,
     gates_on([(0.75 + 0.55 * (-1) ** i, -0.3 + 0.55 * i, 0.2) for i in range(6)], rs))
-add("room_figure8", "방 8자", "중급", "마커 사각형 위로 8자 비행", ROOM,
+add("room_figure8", "Room figure-8", "Medium", "Figure-8 over the marker square", ROOM,
     gates_on([(0.75 + 1.4 * math.sin(t), 0.75 + 1.0 * math.sin(2 * t), 0.3) for t in np.linspace(math.pi / 12, 2 * math.pi + math.pi / 12, 12, endpoint=False)], 0.45, closed=True))
-add("room_climb", "방 나선 상승", "중급", "사각형을 두 바퀴 돌며 점점 높아진다", ROOM,
+add("room_climb", "Room spiral climb", "Medium", "Two laps of the square, climbing as you go", ROOM,
     gates_on([(0.75 + (1.25 - 0.06 * k) * math.sin(t), 0.75 - (1.25 - 0.06 * k) * math.cos(t), 0.15 + 0.06 * k) for k, t in enumerate(np.linspace(0, 4 * math.pi, 12, endpoint=False))], rs))
-add("room_dive", "방 다이브", "상급", "높은 게이트 다음 바로 바닥 게이트. 높낮이 연습", ROOM,
+add("room_dive", "Room dive", "Hard", "A high gate, then straight down to a floor gate. Altitude practice", ROOM,
     gates_on([(0.75, -0.2, 0.2), (0.75, 0.5, 0.9), (0.75, 1.0, 0.1), (0.75, 1.6, 0.8), (0.75, 2.2, 0.15)], rs))
-add("room_hairpin", "방 헤어핀", "상급", "앞으로 갔다가 180도 돌아오기를 두 번", ROOM,
+add("room_hairpin", "Room hairpin", "Hard", "Out and back with a 180° turn, twice", ROOM,
     gates_on([(0.3, 0.0, 0.25), (0.3, 1.0, 0.25), (0.75, 2.1, 0.3), (1.2, 1.0, 0.25), (1.2, 0.0, 0.25), (0.75, -0.8, 0.3), (0.3, 0.5, 0.2)], rs))
-add("room_chicane", "방 시케인", "중급", "짧은 간격으로 꺾이는 S자 4연속", ROOM,
+add("room_chicane", "Room chicane", "Medium", "Four tight S-bends in a row", ROOM,
     gates_on([(0.75 + 0.35 * math.sin(i * 1.3), -0.2 + 0.5 * i, 0.25) for i in range(6)], rs))
 
 # ---- checks: no overlap, every gate passable in order along the path ----
