@@ -5,9 +5,12 @@
 
 천안·아산 드론동호회 에어로러쉬FPV / 드론에듀패스 프로젝트.
 
-## 지금 되는 것 (2026-12-04)
+## 지금 되는 것 (2026-12-05)
 
-- 웹캠 영상 + ArUco 마커 기준 가상 게이트 4개 합성, 통과 판정, 랩타임 (`mr_gates.py`)
+- 웹캠 영상 + ArUco 마커 기준 가상 게이트 합성, 통과 판정, 랩타임·베스트랩 (`mr_gates.py`)
+- **코스 파일**(courses/*.json)과 **게이트 편집기**: 카메라로 바닥을 보며 게이트 놓기·돌리기·옮기기·높이기·저장
+- **마커 여러 장**으로 넓은 공간 추적 (하나만 보여도 됨), 흔들림 필터, 잘못된 인식 거르기
+- **카메라 보정 도구** (tools/calibrate.py, ChArUco) — 광각 FPV 카메라용
 - 화면을 DJI Goggles 2로 전송해 **고글 안에서 MR 화면 확인 완료** (Intel Mac, macOS 26.5.2, Goggles 2 fw 01.11)
   - 전송: [shramko-goggles-link](https://github.com/AndriiShramko/shramko-goggles-link) PR #134의 Goggles 2 / Integra 경로 (Virtual Flight, 약 50 fps)
   - Goggles 3는 shramko-goggles-link 본체로 같은 화면을 보낼 수 있다
@@ -41,9 +44,10 @@
 
 ```bash
 pip install opencv-contrib-python numpy
-python mr_gates.py --print-marker      # marker_0.png 를 10cm로 인쇄 (폰 화면에 띄워도 됨)
-python mr_gates.py --fullscreen        # 마커를 책상/바닥에 눕혀서
-python mr_gates.py --wall --fullscreen # 마커를 세워서 (폰을 들거나 벽에 붙여서)
+python mr_gates.py --print-markers                      # 코스에 필요한 마커 PNG (desk: 0번 10cm)
+python mr_gates.py --fullscreen                          # 기본 코스 courses/desk.json (마커를 책상에 눕혀서)
+python mr_gates.py --course courses/desk_wall.json       # 마커를 세워서 (폰을 들거나 벽에 붙여서)
+python mr_gates.py --course courses/room.json --print-markers   # 방 코스: 20cm 마커 4장
 ```
 
 다른 터미널에서 고글로 전송 (Goggles 2, shramko-goggles-link 폴더에서):
@@ -51,16 +55,59 @@ python mr_gates.py --wall --fullscreen # 마커를 세워서 (폰을 들거나 �
 python orchestrator/bridge_goggles2.py     # 고글에서 More > DJI Virtual Flight
 ```
 
-옵션: `--camera 1` (USB FPV 수신기), `--marker-size 0.2` (인쇄 크기 m), `--scale 10` (방 크기 코스), `--hfov 70` (카메라 화각).
-키: q 종료, r 랩 리셋, f 전체화면.
+옵션: `--camera 1` (USB FPV 수신기), `--calib calib.json` (광각 FPV 카메라 보정), `--scale 2` (코스 키우기, 마커 크기는 그대로), `--hfov 70` (보정 없을 때 화각), `--edit` (편집 모드로 시작).
+
+### 플레이 키
+q 종료 · r 랩 다시 · f 전체화면 · e 편집 모드
+
+### 게이트 만들기 (편집 모드, `e`)
+카메라로 바닥을 보면서 게이트를 놓는다.
+
+| 키 | 동작 |
+|---|---|
+| g | 카메라 화면 가운데가 바닥과 만나는 곳에 게이트 추가 (카메라를 향하게) |
+| n | 다음 게이트 선택 (선택된 게이트는 파란색) |
+| [ ] | 15도씩 회전 |
+| i k j l | 앞·뒤·왼쪽·오른쪽으로 5cm 이동 |
+| u o | 높이 내리기·올리기 (공중 게이트) |
+| - = | 작게·크게 |
+| x | 삭제 |
+| s | 코스 저장 (`--course` 파일, 없으면 courses/my_course.json) |
+
+### 코스 파일 (courses/*.json)
+```json
+{
+  "markers": [{"id": 0, "size": 0.20, "pos": [0, 0, 0], "plane": "floor", "yaw": 0}],
+  "gates":   [{"pos": [0.75, 0.6], "yaw": 0, "w": 0.5, "h": 0.5, "z0": 0.2}]
+}
+```
+- 단위 m. x 오른쪽, y 앞, z 위. `plane`: `floor`(눕힘) 또는 `wall`(세움, 카메라 쪽을 봄).
+- 마커는 여러 장 넣을수록 넓은 공간에서 안정적이다. 보이는 마커 전부로 위치를 계산하고, 하나만 보여도 된다.
+- 마커는 인쇄한 실제 크기(`size`)를 정확히 적고, 바닥에 놓은 위치를 줄자로 맞춘다.
+
+### 카메라 보정 (FPV 광각 카메라)
+```bash
+python tools/calibrate.py --print-board      # charuco_board.png 를 A4로 인쇄, 한 칸 크기를 자로 재기
+python tools/calibrate.py --camera 1 --square 0.035   # 여러 각도로 보여주고 space 12번 이상, c 로 저장
+python mr_gates.py --camera 1 --calib calib.json
+```
+
+### 테스트 (웹캠 없이)
+```bash
+pip install pytest && python -m pytest -q tests
+```
+가상 카메라로 마커를 그려서 위치 추정(마커 1장·4장·세운 마커), 흔들림 필터, 게이트 통과, 편집·저장, 보정까지 확인한다.
+
+![가상 카메라로 그린 방 코스: 마커 4장 인식, 공중 게이트](docs/synthetic-room.jpg)
 
 ## 로드맵
 
-1. **드론 영상 입력**: 아날로그 타이니훕 + 5.8GHz UVC 수신기 (`--camera 1`), 화각·렌즈 왜곡 보정(카메라 캘리브레이션). 장비 목록: [docs/HARDWARE.md](docs/HARDWARE.md)
-2. **추적 안정화**: 바닥 마커 여러 개(마커 맵), 마커가 안 보일 때 보간, 게이트 흔들림 필터
-3. **코스**: 코스 파일(JSON) 저장/불러오기, 코스 편집기, 드론에듀패스 웹 시뮬레이터와 코스 공유
-4. **게임**: 체크포인트, 베스트랩, 기록 저장, 동호회 리더보드
-5. **지연 측정**: 카메라 → 고글까지 end-to-end 지연 측정
+- [x] 웹캠 + 마커 1장 + 가상 게이트, 고글2 출력 (12/04)
+- [x] 코스 파일, 마커 여러 장, 흔들림 필터, 게이트 편집기, 공중 게이트, 카메라 보정 도구 (12/05)
+- [ ] **드론 영상 입력**: 아날로그 타이니훕 + 5.8GHz UVC 수신기 (`--camera 1`) → 장비: [docs/HARDWARE.md](docs/HARDWARE.md)
+- [ ] 지연 측정 (카메라 → 고글 end-to-end)
+- [ ] 게임: 체크포인트 순서 표시, 베스트랩 저장, 동호회 리더보드
+- [ ] 드론에듀패스 웹 시뮬레이터와 코스 공유
 
 ## 비슷한 프로젝트 (2026-12 조사)
 
