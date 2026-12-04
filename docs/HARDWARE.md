@@ -1,6 +1,6 @@
 # Hardware (Bangguseok Drone AR Simulator)
 
-[한국어](HARDWARE.ko.md)
+[한국어](HARDWARE.ko.md) · **Shopping list with prices and links: [PARTS.md](PARTS.md)**
 
 As of 2026-12. Prices are rough conversions of overseas shop prices (1 USD ≈ 1,450 KRW); local prices and shipping differ.
 
@@ -53,14 +53,16 @@ Total roughly **350-500k KRW** (about 240-340 USD), using goggles you already ow
 
 How far a 640x480 analog picture still detects a marker, with a synthetic camera 60 cm above the floor.
 
-| Lens FOV | State | 10 cm | 20 cm | 30 cm | 50 cm |
-|---|---|---|---|---|---|
-| 150° (typical whoop) | still / slow | no | 0.6 m | 0.8 m | 1.2 m |
-| 150° | fast (motion blur) | no | no | no | 0.3 m |
-| 120° | still / slow | 0.7 m | 1.0 m | 1.4 m | 1.9 m |
-| 120° | fast (motion blur) | no | no | 0.5 m | 0.8 m |
+| Lens FOV | State | 10 cm | 20 cm | 30 cm | 50 cm | 80 cm | 100 cm |
+|---|---|---|---|---|---|---|---|
+| 150° (typical whoop) | still / slow | no | 0.6 m | 0.8 m | 1.2 m | 1.5 m | 1.8 m |
+| 150° | fast (motion blur) | no | no | no | 0.3 m | 0.5 m | 0.7 m |
+| 120° | still / slow | 0.7 m | 1.0 m | 1.4 m | 1.9 m | 2.4 m | 2.9 m |
+| 120° | fast (motion blur) | no | no | 0.4-0.5 m | 0.8-0.9 m | 1.2 m | 1.4 m |
 
-- **10 cm desk markers are nearly invisible to a drone camera.** For flying use **A3-A2 (30-50 cm) markers**, several of them.
+- **10 cm desk markers are nearly invisible to a drone camera.** For fast analog flying use **50 cm or bigger markers**,
+  several of them: the **Big markers** courses use six 50 cm markers 1.2 m apart. Pick any size with
+  "Printed marker size" (web) or `--marker-cm` (Python); markers wider than A4 print as A4 tiles.
 - **Fast flight loses markers to blur.** What helps:
   1. The web version predicts the camera's motion for 0.4 s after a marker is lost, and still counts gates passed in that gap.
   2. **Bright light**: faster shutter, less blur. A gym or a lit indoor flying field is much better than a dim room.
@@ -104,7 +106,7 @@ How far a 640x480 analog picture still detects a marker, with a synthetic camera
 - [ ] 5.8 GHz UVC receiver (check the computer sees it as a camera)
 - [ ] ELRS radio (RadioMaster Pocket or similar) and binding phrase set
 - [ ] 6+ 1S batteries and a charger
-- [ ] Printed markers (10 cm for desk tests, 30 cm+ for flying)
+- [ ] Printed markers (10 cm for desk tests, 50 cm+ for flying; see [PARTS.md](PARTS.md))
 
 ## Links
 
