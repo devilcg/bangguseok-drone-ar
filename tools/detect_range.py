@@ -1,6 +1,7 @@
 """How far can a 640x480 analog FPV picture still see a marker? Synthetic estimate (no drone needed).
 
-    python tools/detect_range.py
+    python tools/detect_range.py              # 10, 20, 30, 50 cm
+    python tools/detect_range.py 50 80 100    # marker sizes in cm
 Camera 60 cm above the floor, looking at one floor marker; sensor noise; Gaussian blur stands in for
 motion blur. Real cameras differ (fisheye, interlacing, exposure): use it to compare marker sizes.
 """
@@ -23,11 +24,12 @@ def frame(size,dist,hfov,noise,blur):
     img=np.clip(img.astype(float)+rng.normal(0,noise,img.shape),0,255).astype(np.uint8)
     px=np.linalg.norm(ip[1]-ip[0])*300/400
     return img,px
+SIZES=[float(a)/100 for a in sys.argv[1:]] or [0.10,0.20,0.30,0.50]
 print('camera 60cm high, 640x480, noise sd 8')
 for hfov in (150,120):
   for blur,tag in ((0.8,'still'),(2.5,'fast (motion blur)')):
     row=[]
-    for size in (0.10,0.20,0.30,0.50):
+    for size in SIZES:
         best,bpx=0,0
         for dist in np.arange(0.3,6.01,0.1):
             imgpx=[frame(size,dist,hfov,8,blur) for _ in range(3)]

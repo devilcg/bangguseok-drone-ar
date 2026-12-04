@@ -10,6 +10,9 @@ import mr_gates as m
 DESK = [{"id": 0, "size": 0.10, "pos": [0, 0, 0], "plane": "floor", "yaw": 0}]
 WALL = [{"id": 0, "size": 0.10, "pos": [0, 0, 0.12], "plane": "wall", "yaw": 0}]
 ROOM = [{"id": i, "size": 0.2, "pos": [(i % 2) * 1.5, (i // 2) * 1.5, 0], "plane": "floor", "yaw": 0} for i in range(4)]
+# big markers for fast analog flying: six 50 cm markers, 2 columns x 3 rows, 1.2 m apart
+BIG = [{"id": i, "size": 0.5, "pos": [(i % 2) * 1.2, (i // 2) * 1.2, 0], "plane": "floor", "yaw": 0} for i in range(6)]
+BIG_NOTE = "Six 50 cm markers on the floor, 2 columns x 3 rows, 1.2 m apart (0-1 front, 2-3 middle, 4-5 back). "
 
 def gates_on(points, size, z=None, closed=False):
     """points: [(x, y)] or [(x, y, z0)] in flight order; yaw from the path tangent."""
@@ -71,6 +74,21 @@ add("room_hairpin", "Room hairpin", "Hard", "Out and back with a 180° turn, twi
     gates_on([(0.3, 0.0, 0.25), (0.3, 1.0, 0.25), (0.75, 2.1, 0.3), (1.2, 1.0, 0.25), (1.2, 0.0, 0.25), (0.75, -0.8, 0.3), (0.3, 0.5, 0.2)], rs))
 add("room_chicane", "Room chicane", "Medium", "Four tight S-bends in a row", ROOM,
     gates_on([(0.75 + 0.35 * math.sin(i * 1.3), -0.2 + 0.5 * i, 0.25) for i in range(6)], rs))
+
+# ---- big markers (6 x 50 cm, 1.2 m grid) for fast analog flying ----
+bs = 0.6
+cx, cy = 0.6, 1.2
+add("big_oval", "Big oval", "Beginner", BIG_NOTE + "An easy oval around the markers", BIG,
+    gates_on([(cx + 1.7 * math.sin(t), cy - 2.3 * math.cos(t), 0.3) for t in np.linspace(0, 2 * math.pi, 6, endpoint=False)], bs, closed=True))
+add("big_slalom", "Big slalom", "Easy", BIG_NOTE + "7 gates weaving up the marker strip", BIG,
+    gates_on([(cx + 0.9 * (-1) ** i, -0.6 + 0.6 * i, 0.3) for i in range(7)], bs))
+add("big_sprint", "Big sprint", "Medium", BIG_NOTE + "Long straights and wide gates: fly fast", BIG,
+    gates_on([(cx - 1.6, -0.2, 0.35), (cx - 1.6, 1.2, 0.35), (cx - 1.6, 2.6, 0.35), (cx, 3.8, 0.4),
+              (cx + 1.6, 2.6, 0.35), (cx + 1.6, 1.2, 0.35), (cx + 1.6, -0.2, 0.35), (cx, -1.4, 0.4)], 0.7, closed=True))
+add("big_figure8", "Big figure-8", "Medium", BIG_NOTE + "A long figure-8 over the whole grid", BIG,
+    gates_on([(cx + 1.2 * math.sin(2 * t), cy + 2.4 * math.sin(t), 0.35) for t in np.linspace(math.pi / 10, 2 * math.pi + math.pi / 10, 10, endpoint=False)], 0.55, closed=True))
+add("big_dive", "Big dive", "Hard", BIG_NOTE + "Oval with high and low gates in turn", BIG,
+    gates_on([(cx + 1.7 * math.sin(t), cy - 2.3 * math.cos(t), (1.0 if k % 2 else 0.15)) for k, t in enumerate(np.linspace(0, 2 * math.pi, 8, endpoint=False))], bs, closed=True))
 
 # ---- checks: no overlap, every gate passable in order along the path ----
 def fly_check(c):
