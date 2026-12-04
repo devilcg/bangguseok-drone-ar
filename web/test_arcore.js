@@ -1,0 +1,81 @@
+// node web/test_arcore.js  - pose, editor and gate checks without a browser
+const A = require('./arcore.js');
+const assert = require('assert');
+const W = 1280, H = 720, cam = A.camera(W, H, 70);
+function lookAt(c, target) {
+  const f = target.map((v, i) => v - c[i]); const n = Math.hypot(...f); f.forEach((v, i) => f[i] = v / n);
+  let x = [f[1] * 1 - 0, 0 - f[0] * 1, 0]; const xn = Math.hypot(...x); x = x.map(v => v / xn);   // f x up(0,0,1)
+  const y = [f[1] * x[2] - f[2] * x[1], f[2] * x[0] - f[0] * x[2], f[0] * x[1] - f[1] * x[0]];
+  const R = [x, y, f]; const t = R.map(r => -(r[0] * c[0] + r[1] * c[1] + r[2] * c[2]));
+  return { R, t };
+}
+function detections(course, pose, noise = 0) {
+  const out = [];
+  for (const m of course.data.markers) {
+    const pts = course.markers[m.id].map(X => A.projectPx(cam, pose.R, pose.t, X));
+    if (pts.some(p => !p || p[0] < 0 || p[1] < 0 || p[0] > W || p[1] > H)) continue;
+    out.push({ id: m.id, corners: pts.map(([u, v]) => [u + (Math.random() - 0.5) * noise, v + (Math.random() - 0.5) * noise]) });
+  }
+  return out;
+}
+const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+let n = 0;
+function check(name, fn) { fn(); n++; console.log('PASS', name); }
+
+check('floor marker pose', () => {
+  const c = new A.Course(A.BUILTIN.desk), tr = new A.Tracker(c, cam), cp = [0.02, -0.3, 0.3];
+  assert.strictEqual(tr.update(detections(c, lookAt(cp, [0, 0.12, 0]), 0.3), 0), 'tracking');
+  assert(dist(tr.position(), cp) < 0.01, tr.position());
+});
+check('wall marker pose', () => {
+  const c = new A.Course(A.BUILTIN.desk_wall), tr = new A.Tracker(c, cam), cp = [0.05, -0.6, 0.2];
+  assert.strictEqual(tr.update(detections(c, lookAt(cp, [0, 0, 0.12])), 0), 'tracking');
+  assert(dist(tr.position(), cp) < 0.02, tr.position());
+});
+check('room: several markers, then one', () => {
+  const c = new A.Course(A.BUILTIN.room), tr = new A.Tracker(c, cam), cp = [0.75, -1.2, 1.3];
+  assert.strictEqual(tr.update(detections(c, lookAt(cp, [0.75, 0.75, 0]), 0.5), 0), 'tracking');
+  assert(tr.seen.length >= 3); assert(dist(tr.position(), cp) < 0.03, tr.position());
+  const tr2 = new A.Tracker(c, cam), cp2 = [1.5, 0.6, 1.0];
+  const d = detections(c, lookAt(cp2, [1.5, 1.5, 0])).filter(x => x.id === 3);
+  assert.strictEqual(tr2.update(d, 0), 'tracking'); assert(dist(tr2.position(), cp2) < 0.03, tr2.position());
+});
+check('bad detection rejected, hold then lost', () => {
+  const c = new A.Course(A.BUILTIN.desk), tr = new A.Tracker(c, cam);
+  tr.update(detections(c, lookAt([0, -0.3, 0.3], [0, 0.12, 0])), 0);
+  const junk = [{ id: 0, corners: [[100, 100], [400, 120], [130, 300], [500, 500]] }];
+  assert.notStrictEqual(tr.update(junk, 0.1), 'tracking');
+  assert.strictEqual(tr.update([], 1.0), 'lost');
+});
+check('smoothing damps jitter, follows moves', () => {
+  const c = new A.Course(A.BUILTIN.desk), tr = new A.Tracker(c, cam), cp = [0, -0.3, 0.3];
+  tr.update(detections(c, lookAt(cp, [0, 0.12, 0])), 0);
+  tr.update(detections(c, lookAt([0.004, -0.3, 0.3], [0, 0.12, 0])), 0.03);
+  assert(Math.abs(tr.position()[0] - 0.004) > 0.001);
+  const far = [0.08, -0.25, 0.3];
+  for (let k = 0; k < 4; k++) tr.update(detections(c, lookAt(far, [0, 0.12, 0])), 0.06 + k * 0.03);
+  assert(dist(tr.position(), far) < 0.01, tr.position());
+});
+check('gate pass only through the opening', () => {
+  const g = new A.Gate({ pos: [0, 0.5], yaw: 0, w: 0.2, h: 0.2 }, 1);
+  assert.deepStrictEqual([0.4, 0.45, 0.55].map(y => g.checkPass([0, y, 0.1])), [false, false, true]);
+  const g2 = new A.Gate({ pos: [0, 0.5], yaw: 0, w: 0.2, h: 0.2, z0: 0.3 }, 1);
+  assert(![0.4, 0.6].some(y => g2.checkPass([0, y, 0.1])));
+});
+check('editor add / turn / move / raise / size / delete', () => {
+  const c = new A.Course(A.BUILTIN.desk), tr = new A.Tracker(c, cam), s = new A.Session(c, tr);
+  s.step(detections(c, lookAt([0, -0.45, 0.25], [0, 0.25, 0])), 1);
+  s.key('e', 1); const n0 = c.gates.length; s.key('g', 1);
+  assert.strictEqual(c.gates.length, n0 + 1);
+  const g = c.gates[n0].spec; assert(Math.abs(g.pos[0]) < 0.02 && g.pos[1] > 0.2 && g.pos[1] < 0.3, g.pos);
+  ['}', ']', 'i', 'o', '='].forEach(k => s.key(k, 1));
+  assert.strictEqual(g.yaw, 15); assert.strictEqual(g.z0, 0.05); assert(g.w > 0.16);
+  s.key('x', 1); assert.strictEqual(c.gates.length, n0);
+  const json = JSON.parse(JSON.stringify(c.toJSON())); assert.strictEqual(json.gates.length, n0);
+});
+check('rodrigues round trip', () => {
+  for (const r of [[0.1, -0.2, 0.3], [3.0, 0.1, 0], [0, 0, 0]]) {
+    const back = A.rvecOf(A.rodrigues(r)); assert(dist(A.rodrigues(back).flat(), A.rodrigues(r).flat()) < 1e-6);
+  }
+});
+console.log(n + ' passed');
