@@ -322,7 +322,8 @@ fillCourses(store.get('bgd-last', 'desk')); useCourse(courseList()[$('courseSel'
 (async () => {                                   // full course set from courses/ (GitHub Pages); built-ins stay as fallback
   try {
     const names = await (await fetch('courses/index.json', { cache: 'no-cache' })).json(), got = {};
-    await Promise.all(names.map(async n => { got[n] = await (await fetch('courses/' + encodeURIComponent(n) + '.json', { cache: 'no-cache' })).json(); }));
+    const loaded = await Promise.all(names.map(async n => (await fetch('courses/' + encodeURIComponent(n) + '.json', { cache: 'no-cache' })).json()));
+    names.forEach((n, i) => { got[n] = loaded[i]; });
     BUILT = Object.assign({}, ARCore.BUILTIN, got); const keep = $('courseSel').value; fillCourses(keep);
     if (!(session && session.edit)) useCourse(courseList()[$('courseSel').value]);
   } catch (e) {}
