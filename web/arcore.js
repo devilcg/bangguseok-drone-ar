@@ -280,6 +280,16 @@
     }
     position() { const { R, t } = this.pose; return mul(mv(tr(R), t), -1); }
     project(X) { return projectPx(this.cam, this.pose.R, this.pose.t, X); }
+    projectPoly(Xs, near = 0.02) {                       // clip against the near plane, then project
+      const { R, t } = this.pose, P = Xs.map(X => add(mv(R, X), t)), out = [];
+      for (let i = 0; i < P.length; i++) {
+        const a = P[i], b = P[(i + 1) % P.length], ain = a[2] >= near, bin = b[2] >= near;
+        if (ain) out.push(a);
+        if (ain !== bin) { const k = (near - a[2]) / (b[2] - a[2]); out.push(add(a, mul(sub(b, a), k))); }
+      }
+      if (out.length < 3) return null;
+      return out.map(p => { const [x, y] = distort(this.cam, p[0] / p[2], p[1] / p[2]); return [this.cam.fx * x + this.cam.cx, this.cam.fy * y + this.cam.cy]; });
+    }
     lookPoint(maxDist) {
       const { R } = this.pose, c = this.position(), f = mv(tr(R), [0, 0, 1]);
       const d = f[2] < -0.05 ? Math.min(-c[2] / f[2], maxDist) : 0.6 * this.course.scale;

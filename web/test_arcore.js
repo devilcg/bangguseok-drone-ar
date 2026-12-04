@@ -78,4 +78,12 @@ check('rodrigues round trip', () => {
     const back = A.rvecOf(A.rodrigues(r)); assert(dist(A.rodrigues(back).flat(), A.rodrigues(r).flat()) < 1e-6);
   }
 });
+check('near-plane clipping keeps a gate that is half behind the camera', () => {
+  const c = new A.Course(A.BUILTIN.desk), tr = new A.Tracker(c, cam);
+  tr.pose = lookAt([0, 0.08, 0.08], [0, 1, 0.08]);              // camera standing inside gate 1
+  const q = c.gates[0].bars()[0];
+  assert.strictEqual(q.map(X => tr.project(X)).some(v => !v), true);
+  assert(tr.projectPoly(q) === null || tr.projectPoly(q).length >= 3);
+  const ahead = c.gates[1].bars()[0]; assert(tr.projectPoly(ahead).length === 4);
+});
 console.log(n + ' passed');
