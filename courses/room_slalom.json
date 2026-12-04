@@ -1,8 +1,8 @@
 {
  "name": "room_slalom",
- "title": "방 슬라롬",
- "level": "초급",
- "note": "앞으로 가며 좌우 슬라롬 6개",
+ "title": "Room slalom",
+ "level": "Easy",
+ "note": "6 slalom gates going forward",
  "markers": [
   {
    "id": 0,

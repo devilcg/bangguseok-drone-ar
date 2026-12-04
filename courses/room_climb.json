@@ -1,8 +1,8 @@
 {
  "name": "room_climb",
- "title": "방 나선 상승",
- "level": "중급",
- "note": "사각형을 두 바퀴 돌며 점점 높아진다",
+ "title": "Room spiral climb",
+ "level": "Medium",
+ "note": "Two laps of the square, climbing as you go",
  "markers": [
   {
    "id": 0,

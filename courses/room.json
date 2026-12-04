@@ -1,8 +1,8 @@
 {
  "name": "room",
- "title": "방 기본",
- "level": "입문",
- "note": "20cm 마커 4장을 바닥에 1.5m 간격 사각형으로 (0 출발, 1 오른쪽, 2 앞, 3 오른쪽 앞)",
+ "title": "Room basic",
+ "level": "Beginner",
+ "note": "Four 20 cm markers on the floor in a 1.5 m square (0 start, 1 right, 2 ahead, 3 right-ahead)",
  "markers": [
   {
    "id": 0,

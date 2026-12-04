@@ -1,8 +1,8 @@
 {
  "name": "room_figure8",
- "title": "방 8자",
- "level": "중급",
- "note": "마커 사각형 위로 8자 비행",
+ "title": "Room figure-8",
+ "level": "Medium",
+ "note": "Figure-8 over the marker square",
  "markers": [
   {
    "id": 0,

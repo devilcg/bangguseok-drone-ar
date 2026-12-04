@@ -1,8 +1,8 @@
 {
  "name": "room_oval",
- "title": "방 타원 레이스",
- "level": "초급",
- "note": "마커 사각형 바깥을 타원으로 도는 레이스 트랙",
+ "title": "Room oval race",
+ "level": "Easy",
+ "note": "An oval race track around the marker square",
  "markers": [
   {
    "id": 0,

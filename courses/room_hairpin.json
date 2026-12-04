@@ -1,8 +1,8 @@
 {
  "name": "room_hairpin",
- "title": "방 헤어핀",
- "level": "상급",
- "note": "앞으로 갔다가 180도 돌아오기를 두 번",
+ "title": "Room hairpin",
+ "level": "Hard",
+ "note": "Out and back with a 180° turn, twice",
  "markers": [
   {
    "id": 0,

@@ -1,8 +1,8 @@
 {
  "name": "room_chicane",
- "title": "방 시케인",
- "level": "중급",
- "note": "짧은 간격으로 꺾이는 S자 4연속",
+ "title": "Room chicane",
+ "level": "Medium",
+ "note": "Four tight S-bends in a row",
  "markers": [
   {
    "id": 0,
