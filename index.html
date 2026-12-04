@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방구석 드론 AR 시뮬레이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 동호회 비행장 장비 - 짧고 분명하게
+   IDEA: FPV 고글 OSD. 화면이 곧 고글 화면, 나머지는 장비 패널
+   PICTURE: 카메라 영상 + 가상 게이트 캔버스가 첫 화면의 주인공
+   COLOUR: 밤 비행장 남색 바탕, 게이트 마젠타, 다음 게이트 노랑, 통과 초록
+   TYPE: Noto Sans KR 900 제목, 400 본문 / LAYOUT: 왼쪽 큰 화면, 오른쪽 패널, 600px 아래는 세로 */
+:root{color-scheme:dark;--bg:#0b1026;--panel:#141a38;--line:#2a3366;--ink:#eef1ff;--dim:#9aa3d6;--gate:#e628b4;--next:#ffd700;--ok:#3cc83c;--blue:#00a0ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#1d2550;cursor:pointer}
+button:hover{background:#26306a}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--gate);border-color:var(--gate);font-weight:700}
+select,input[type=number]{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:#0f1530;font-size:16px}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:14px max(3vw,14px);border-bottom:1px solid var(--line)}
+header h1{font-size:clamp(20px,3vw,28px);font-weight:900;margin:0;letter-spacing:-.5px}
+header h1 b{color:var(--gate)}
+header span{color:var(--dim);font-size:14px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px max(3vw,14px)}
+.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;align-self:start}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.start{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 40%,#1b2560,#05081a)}
+.start[hidden]{display:none}
+.start p{color:var(--dim);margin:8px 0 18px;max-width:480px}
+.start h2{margin:0;font-size:clamp(22px,3.4vw,40px);font-weight:900}
+.gatesvg{width:min(260px,40%);height:auto;margin-bottom:10px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+</style>
+<header><h1>방구석 드론 <b>AR</b> 시뮬레이터</h1><span>실제 카메라 영상 + 가상 게이트 → DJI 고글</span></header>
+<div class="wrap">
+ <div class="stage" id="stage">
+  <canvas id="view" width="1920" height="1080"></canvas>
+  <div class="start" id="start"><div>
+   <svg class="gatesvg" viewBox="0 0 200 140" aria-hidden="true"><rect x="40" y="128" width="120" height="6" rx="3" fill="#000" opacity=".35"/><path d="M45 130V25h110v105h-16V41H61v89z" fill="#e628b4"/><path d="M61 41h78v4H61z" fill="#ff8fe0" opacity=".6"/><rect x="88" y="104" width="24" height="24" fill="#fff"/><rect x="91" y="107" width="18" height="18" fill="#000"/><rect x="94" y="110" width="4" height="4" fill="#fff"/><rect x="102" y="114" width="4" height="8" fill="#fff"/></svg>
+   <h2>카메라를 켜고 마커를 비춰 보세요</h2>
+   <p>오른쪽에서 카메라와 코스를 고르고 시작을 누르세요. 마커가 없으면 "마커 인쇄"로 먼저 뽑거나 폰 화면에 띄우면 됩니다.</p>
+   <button class="primary" id="go">카메라 시작</button>
+  </div></div>
+ </div>
+<style>
+aside{display:grid;gap:14px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--dim);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.row label{flex:1 1 110px;color:var(--dim);font-size:14px}
+.row select,.row input{flex:1 1 140px}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.keys button{padding:0 4px;font-size:14px}
+.hint{color:var(--dim);font-size:13px;margin:6px 0 0}
+.note{color:var(--dim);font-size:13px;margin:0}
+#editCard[hidden]{display:none}
+</style>
+ <aside>
+  <div class="card">
+   <h3>시작</h3>
+   <div class="row"><label for="camSel">카메라</label><select id="camSel"><option value="">기본 카메라</option></select></div>
+   <div class="row"><label for="courseSel">코스</label><select id="courseSel"></select></div>
+   <p class="note" id="courseNote"></p>
+   <div class="row" style="margin-top:8px"><button id="full">고글용 전체화면</button><button id="editBtn">게이트 편집</button></div>
+   <p class="hint">고글로 보내기: 전체화면으로 띄운 뒤 shramko-goggles-link(고글3) 또는 bridge_goggles2.py(고글2·인테그라)를 실행</p>
+  </div>
+  <div class="card" id="editCard" hidden>
+   <h3>게이트 편집</h3>
+   <div class="keys">
+    <button data-k="g">추가</button><button data-k="n">다음</button><button data-k="[">왼쪽 회전</button><button data-k="]">오른쪽 회전</button>
+    <button data-k="i">앞으로</button><button data-k="k">뒤로</button><button data-k="j">왼쪽</button><button data-k="l">오른쪽</button>
+    <button data-k="u">낮게</button><button data-k="o">높게</button><button data-k="-">작게</button><button data-k="=">크게</button>
+   </div>
+   <div class="row" style="margin-top:8px"><button data-k="x">선택 삭제</button><button id="saveCourse">내 코스로 저장</button></div>
+   <p class="hint">카메라로 바닥을 보면 화면 가운데에 게이트가 놓입니다. 키보드: g n [ ] i k j l u o - = x</p>
+  </div>
+  <div class="card">
+   <h3>코스 파일·마커</h3>
+   <div class="row"><button id="printBtn">마커 인쇄</button><button id="dlCourse">코스 JSON 받기</button></div>
+   <div class="row"><label for="loadCourse">코스 JSON 열기</label><input type="file" id="loadCourse" accept=".json,application/json"></div>
+  </div>
+  <div class="card">
+   <h3>카메라 설정</h3>
+   <div class="row"><label for="hfov">화각(도)</label><input type="number" id="hfov" value="70" min="30" max="170" step="1"></div>
+   <div class="row"><label for="scale">코스 배율</label><input type="number" id="scale" value="1" min="0.1" max="50" step="0.1"></div>
+   <div class="row"><label for="calibFile">calib.json</label><input type="file" id="calibFile" accept=".json"></div>
+   <p class="hint">FPV 광각 카메라는 tools/calibrate.py로 만든 calib.json을 넣으면 게이트가 덜 미끄러집니다.</p>
+  </div>
+ </aside>
+</div>
+
+<div id="printSheet" hidden></div>
+<style>
+@media print{body>*:not(#printSheet){display:none!important}#printSheet{display:block!important;color:#000;background:#fff}
+ .mk{page-break-after:always;text-align:center;padding-top:15mm;font:14px sans-serif}.mk canvas{display:block;margin:0 auto 6mm;image-rendering:pixelated}}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/cv.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/aruco.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/dictionaries/aruco_4x4_1000.js"></script>
+<script src="web/arcore.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const view = $('view'), ctx = view.getContext('2d');
+const work = document.createElement('canvas'), wctx = work.getContext('2d', { willReadFrequently: true });
+const video = document.createElement('video'); video.playsInline = true; video.muted = true;
+const COLORS = { gate: '#e628b4', next: '#ffd700', ok: '#3cc83c', sel: '#00a0ff' };
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+let courseData = null, course = null, tracker = null, session = null, calib = null, detector = null, running = false;
+
+// ---- courses ----
+function courseList() { return Object.assign({}, ARCore.BUILTIN, store.get('bgd-courses', {})); }
+function fillCourses(pick) {
+  const list = courseList(), sel = $('courseSel');
+  sel.innerHTML = '';
+  for (const k of Object.keys(list)) { const o = document.createElement('option'); o.value = k; o.textContent = (ARCore.BUILTIN[k] ? '' : '내 코스: ') + k; sel.appendChild(o); }
+  sel.value = pick in list ? pick : 'desk';
+}
+function useCourse(data) {
+  courseData = JSON.parse(JSON.stringify(data));
+  $('courseNote').textContent = (courseData.note || '') + ' · 마커 ' + courseData.markers.map(m => m.id + '번 ' + Math.round(m.size * 100) + 'cm').join(', ');
+  rebuild();
+}
+function rebuild() {
+  course = new ARCore.Course(courseData, +$('scale').value || 1);
+  const edit = session && session.edit;
+  if (video.videoWidth) {
+    tracker = new ARCore.Tracker(course, ARCore.camera(video.videoWidth, video.videoHeight, +$('hfov').value || 70, calib));
+    session = new ARCore.Session(course, tracker); session.edit = !!edit;
+  }
+}
+$('courseSel').onchange = e => { store.set('bgd-last', e.target.value); useCourse(courseList()[e.target.value]); };
+$('hfov').onchange = rebuild; $('scale').onchange = rebuild;
+$('loadCourse').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!Array.isArray(d.markers) || !Array.isArray(d.gates)) throw new Error('markers/gates 없음');
+    const name = (d.name || f.name.replace(/\.json$/, '')).slice(0, 40), mine = store.get('bgd-courses', {}); mine[name] = d; store.set('bgd-courses', mine);
+    fillCourses(name); useCourse(d);
+  } catch (err) { toast('코스 파일을 읽지 못했어요: ' + err.message); }
+};
+$('calibFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { calib = JSON.parse(await f.text()); rebuild(); toast('카메라 보정 적용'); } catch (err) { toast('calib.json을 읽지 못했어요'); }
+};
+function currentJSON() { return course ? course.toJSON() : courseData; }
+$('saveCourse').onclick = () => {
+  const d = currentJSON(), base = (d.name || 'course').replace(/^내 코스: /, ''), name = base.startsWith('my-') ? base : 'my-' + base;
+  d.name = name; const mine = store.get('bgd-courses', {}); mine[name] = d; store.set('bgd-courses', mine);
+  fillCourses(name); courseData = d; toast('내 코스로 저장: ' + name);
+};
+$('dlCourse').onclick = () => {
+  const d = currentJSON(), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
+  a.download = (d.name || 'course') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+// ---- marker printing (exact size in mm) ----
+$('printBtn').onclick = () => {
+  const dic = new AR.Dictionary('ARUCO_4X4_1000'), sheet = $('printSheet'); sheet.innerHTML = '';
+  for (const m of courseData.markers) {
+    const bits = dic.codeList[m.id], c = document.createElement('canvas'); c.width = c.height = 8 * 40;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320); g.fillStyle = '#000'; g.fillRect(40, 40, 240, 240);
+    g.fillStyle = '#fff'; for (let i = 0; i < 16; i++) if (bits[i] === '1') g.fillRect(80 + (i % 4) * 40, 80 + Math.floor(i / 4) * 40, 40, 40);
+    const mm = m.size * 1000, box = document.createElement('div'); box.className = 'mk';
+    c.style.width = c.style.height = (mm * 8 / 6) + 'mm';                       // black square = size
+    box.appendChild(c);
+    box.appendChild(document.createTextNode('마커 ' + m.id + '번 · 검은 사각형 ' + (mm / 10) + 'cm · ' + (m.plane === 'wall' ? '세워서' : '바닥에 눕혀서') + ' · 100% 크기로 인쇄'));
+    sheet.appendChild(box);
+  }
+  sheet.hidden = false; try { window.print(); } catch (e) {} setTimeout(() => { sheet.hidden = true; }, 500);
+};
+
+// ---- camera ----
+async function listCams() {
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), sel = $('camSel'), keep = sel.value;
+    sel.innerHTML = '<option value="">기본 카메라</option>' + devs.map((d, i) => '<option></option>').join('');
+    devs.forEach((d, i) => { sel.options[i + 1].value = d.deviceId; sel.options[i + 1].textContent = d.label || ('카메라 ' + (i + 1)); });
+    sel.value = keep;
+  } catch (e) {}
+}
+async function startCam() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저에서는 카메라를 쓸 수 없어요 (https 주소로 열어 주세요)'); return; }
+  try {
+    if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+    const id = $('camSel').value;
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: id ? { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 } } : { width: { ideal: 1280 }, height: { ideal: 720 } } });
+    await video.play();
+    $('start').hidden = true; listCams(); rebuild();
+    if (!detector) detector = new AR.Detector({ dictionaryName: 'ARUCO_4X4_1000', maxHammingDistance: 1 });
+    if (!running) { running = true; requestAnimationFrame(loop); }
+  } catch (e) { toast('카메라를 열지 못했어요: ' + e.message); }
+}
+$('go').onclick = startCam; $('camSel').onchange = () => { if (video.srcObject) startCam(); };
+
+// ---- frame loop ----
+function detect() {
+  const s = Math.min(1, 800 / video.videoWidth), w = Math.round(video.videoWidth * s), h = Math.round(video.videoHeight * s);
+  work.width = w; work.height = h; wctx.drawImage(video, 0, 0, w, h);
+  return detector.detectImage(w, h, wctx.getImageData(0, 0, w, h).data)
+    .filter(m => m.id < 50).map(m => ({ id: m.id, corners: m.corners.map(c => [c.x / s, c.y / s]) }));
+}
+let toastMsg = '', toastT = 0;
+function toast(m) { toastMsg = m; toastT = performance.now(); if (!running) alertBox(m); }
+function alertBox(m) { const p = $('start').querySelector('p'); if (p) p.textContent = m; }
+
+function loop() {
+  requestAnimationFrame(loop);
+  if (!video.videoWidth || !session) return;
+  const now = performance.now() / 1000, dets = detect(), status = session.step(dets, now);
+  // letterbox camera picture into 1920x1080
+  const W = view.width, H = view.height, sc = Math.min(W / video.videoWidth, H / video.videoHeight);
+  const ox = (W - video.videoWidth * sc) / 2, oy = (H - video.videoHeight * sc) / 2;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.drawImage(video, ox, oy, video.videoWidth * sc, video.videoHeight * sc);
+  ctx.save(); ctx.translate(ox, oy); ctx.scale(sc, sc);
+  if (tracker.pose) drawWorld(status);
+  ctx.restore();
+  drawHud(status, now);
+}
+function poly(pts) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); }
+function drawWorld() {
+  for (const id of tracker.seen) {
+    const p = course.markers[id].map(X => tracker.project(X)); if (p.some(v => !v)) continue;
+    ctx.strokeStyle = COLORS.ok; ctx.lineWidth = 3; poly(p); ctx.stroke();
+  }
+  const ni = session.edit ? null : session.nextGate(), R = tracker.pose.R, t = tracker.pose.t;
+  const depth = g => { const c = g.c; return Math.hypot(...R.map((r, i) => r[0] * c[0] + r[1] * c[1] + r[2] * c[2] + t[i])); };
+  const order = course.gates.map((g, i) => i).sort((a, b) => depth(course.gates[b]) - depth(course.gates[a]));
+  ctx.globalAlpha = 0.88;
+  for (const i of order) {
+    const g = course.gates[i];
+    ctx.fillStyle = session.edit && i === session.sel ? COLORS.sel : g.passed ? COLORS.ok : i === ni ? COLORS.next : COLORS.gate;
+    for (const q of g.bars()) { const p = q.map(X => tracker.project(X)); if (p.some(v => !v)) continue; poly(p); ctx.fill(); }
+    const lp = tracker.project(g.top());
+    if (lp) { ctx.font = '900 34px "Noto Sans KR",sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(i + 1, lp[0] - 10, lp[1]); ctx.fillText(i + 1, lp[0] - 10, lp[1]); }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawHud(status, now) {
+  const lines = [[{ tracking: '마커 ' + tracker.seen.join(','), holding: '마커 유지 중', lost: '마커가 안 보여요' }[status],
+    { tracking: COLORS.ok, holding: '#00c8ff', lost: '#ff5050' }[status]]];
+  const gates = course.gates, ni = session.nextGate();
+  if (session.edit) lines.push(['편집 · 게이트 ' + gates.length + '개 · 선택 ' + (session.sel === null ? '-' : session.sel + 1), '#fff']);
+  else {
+    lines.push([ni === null ? '완주! r 키로 다시' : '게이트 ' + gates.filter(g => g.passed).length + '/' + gates.length + '   ' + (now - session.lapStart).toFixed(1) + '초', '#fff']);
+    if (session.laps.length) lines.push(['최근 ' + session.laps[session.laps.length - 1].toFixed(2) + '초 · 최고 ' + Math.min(...session.laps).toFixed(2) + '초', '#fff']);
+  }
+  if (session.msg && now - session.msgT < 2.5) lines.push([session.msg, COLORS.next]);
+  if (toastMsg && performance.now() - toastT < 3000) lines.push([toastMsg, COLORS.next]);
+  ctx.font = '700 34px "Noto Sans KR",sans-serif';
+  const w = Math.max(...lines.map(l => ctx.measureText(l[0]).width)) + 48;
+  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(24, 24, w, 24 + lines.length * 48);
+  lines.forEach(([s, c], i) => { ctx.fillStyle = c; ctx.fillText(s, 48, 74 + i * 48); });
+}
+
+// ---- controls ----
+function press(k) {
+  if (!session) return;
+  session.key(k, performance.now() / 1000);
+  $('editCard').hidden = !session.edit; $('editBtn').textContent = session.edit ? '편집 끝내기' : '게이트 편집';
+}
+$('editBtn').onclick = () => press('e');
+document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => press(b.dataset.k));
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'f') return goFull();
+  if ('egnr[]ikjluo-=x'.includes(e.key)) { press(e.key); e.preventDefault(); }
+});
+function goFull() { const el = $('stage'); (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); }
+$('full').onclick = goFull;
+
+fillCourses(store.get('bgd-last', 'desk')); useCourse(courseList()[$('courseSel').value]);
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listCams);
+listCams();
+if (typeof AR === 'undefined') alertBox('마커 인식 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+}
+</script>
+</body>
+</html>

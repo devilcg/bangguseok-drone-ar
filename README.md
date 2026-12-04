@@ -15,6 +15,17 @@
   - 전송: [shramko-goggles-link](https://github.com/AndriiShramko/shramko-goggles-link) PR #134의 Goggles 2 / Integra 경로 (Virtual Flight, 약 50 fps)
   - Goggles 3는 shramko-goggles-link 본체로 같은 화면을 보낼 수 있다
 
+## 웹 버전 (설치 없이 바로)
+
+**https://devilcg.github.io/bangguseok-drone-ar/** — 크롬·사파리·엣지에서 열고 "카메라 시작"
+
+- 카메라 선택(USB FPV 수신기도 목록에 뜸), 코스 선택, 게이트 편집(버튼·키보드), 내 코스 저장(브라우저), 코스 JSON 받기·열기
+- **마커 인쇄**: 코스에 필요한 마커를 실제 크기(mm)로 인쇄 — 인쇄 창에서 100% 크기로
+- calib.json(카메라 보정) 넣기, 화각·코스 배율 조절
+- "고글용 전체화면" 후 shramko-goggles-link / bridge_goggles2.py 로 고글에 전송
+- 파이썬 버전(mr_gates.py)과 같은 코스 파일·좌표계를 쓴다. 마커 인식은 [js-aruco2](https://github.com/damianofalcioni/js-aruco2)(MIT), 위치 계산·게이트·편집기는 `web/arcore.js`
+- 테스트: `node web/test_arcore.js` (위치 추정, 흔들림 필터, 게이트 통과, 편집기)
+
 ## 테스트 기록
 
 ### 2026-12-04 웹캠 + 고글2 (성공)
@@ -104,6 +115,7 @@ pip install pytest && python -m pytest -q tests
 
 - [x] 웹캠 + 마커 1장 + 가상 게이트, 고글2 출력 (12/04)
 - [x] 코스 파일, 마커 여러 장, 흔들림 필터, 게이트 편집기, 공중 게이트, 카메라 보정 도구 (12/05)
+- [x] 웹 버전 (GitHub Pages, 설치 없이 브라우저에서) (12/05)
 - [ ] **드론 영상 입력**: 아날로그 타이니훕 + 5.8GHz UVC 수신기 (`--camera 1`) → 장비: [docs/HARDWARE.md](docs/HARDWARE.md)
 - [ ] 지연 측정 (카메라 → 고글 end-to-end)
 - [ ] 게임: 체크포인트 순서 표시, 베스트랩 저장, 동호회 리더보드
