@@ -1,4 +1,4 @@
-"""방구석 드론 AR 시뮬레이터 - real camera picture + virtual FPV gates anchored to ArUco markers.
+"""Bangguseok Drone AR Simulator - real camera picture + virtual FPV gates anchored to ArUco markers.
 
 The window this opens is what goes into the goggles: run it full screen, then stream the screen
 with shramko-goggles-link (Goggles 3) or orchestrator/bridge_goggles2.py (Goggles 2 / Integra).
@@ -489,7 +489,7 @@ def main():
     if not cap.isOpened():
         raise SystemExit('Camera %d did not open. On macOS allow the camera for this terminal '
                          '(System Settings > Privacy & Security > Camera).' % args.camera)
-    win = '방구석 드론 AR'
+    win = 'Bangguseok Drone AR'
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
     full = args.fullscreen
     cv2.setWindowProperty(win, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN if full else cv2.WINDOW_NORMAL)
