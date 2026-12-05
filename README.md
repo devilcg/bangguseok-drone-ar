@@ -17,7 +17,10 @@ Started by the Cheonan-Asan drone club AeroRush FPV (Korea) / DroneEduPass.
 
 - **No start button**: plug in a USB 5.8 GHz FPV receiver and the picture comes up by itself. Built-in laptop
   cameras are skipped (a "test with laptop camera" button is there for testing without a drone).
-- 22 built-in courses (including a **Big markers** set for fast analog flying), a gate editor (buttons or keyboard), your own courses saved in the browser,
+- **Gate kit, game OSD and race mode** (the same picture as the phone app): ring, checker ring, cube, double, flag
+  and LED gates, a racing line on the floor, gold lap time, minimap and lap board; **Mode**: practice or a race of
+  3 / 5 laps (3-2-1 countdown, FALSE START, result card).
+- 23 built-in courses (including a **Big markers** set for fast analog flying), a gate editor (buttons or keyboard), your own courses saved in the browser,
   course JSON download / upload.
 - **Print markers** at their true size (mm) straight from the page — print at 100 %. Markers wider than A4
   are split into A4 tiles to tape together, or download PNGs for a print shop.
@@ -46,8 +49,16 @@ sends the picture to the goggles on its own. APK: [Releases](https://github.com/
 - **Courses**: default **AERORUSH Room Circuit 01** (15.4 m, 7 gates, six 20 cm markers) plus the 22 courses of this
   repository. Print its markers here: *Print markers* on the web version (group "AERORUSH gate kit") or
   `python mr_gates.py --course courses/aerorush_room01.json --print-markers`.
-- Same course files. The app also reads `type` (ring, small, cube, double, flag, hex, square), `zc`, `size`, `take`
-  per gate and a racing `line`; the PC and web versions ignore them and draw square frames.
+- **The web version draws the same gates, OSD and race mode** (below: the web version running real marker detection on
+  a synthetic video).
+- Same course files, with `type` (ring, small, cube, double, flag, hex, square), `zc`, `size`, `take` per gate and a
+  racing `line`. The PC version (`mr_gates.py`) still ignores them and draws square frames.
+
+<p align="center">
+  <img src="docs/web-gate-kit-practice.png" width="49%" alt="Web version, practice: GO! after the start gate">
+  <img src="docs/web-gate-kit-race.png" width="49%" alt="Web version, race: FALSE START during the countdown">
+</p>
+<p align="center"><sub>Web version: practice just after the start gate (left), race countdown with a false start (right)</sub></p>
 
 ## How it works
 
@@ -201,6 +212,7 @@ python tools/detect_range.py                             # how far a 640x480 ana
 - [ ] Measure end-to-end latency (camera to goggles)
 - [ ] Fast flight: fuse the drone's gyro (ELRS telemetry) between marker sightings
 - [x] **Phone app version** (Goggles 2 bridge): gate kit, racing line, game OSD and minimap, race mode, Room Circuit 01 (2026-12-06)
+- [x] Web version: the same gate kit, game OSD and race mode (2026-12-06)
 - [ ] Game: saved best laps, club leaderboard, multiplayer ghosts
 - [ ] English / multi-language UI
 

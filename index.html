@@ -69,6 +69,7 @@ aside{display:grid;gap:14px;align-content:start}
    <h3>Start</h3>
    <div class="row"><label for="camSel">Video input</label><select id="camSel"><option value="">Auto (drone receiver)</option></select></div>
    <div class="row"><label for="courseSel">Course</label><select id="courseSel"></select></div>
+   <div class="row"><label for="modeSel">Mode</label><select id="modeSel"><option value="0">Practice · free laps</option><option value="3">Race · 3 laps (3-2-1 start)</option><option value="5">Race · 5 laps (3-2-1 start)</option></select></div>
    <p class="note" id="courseNote"></p>
    <div class="row" style="margin-top:8px"><button id="full">Full screen for goggles</button><button id="editBtn">Edit gates</button></div>
    <p class="hint">To send it to the goggles: go full screen, then run shramko-goggles-link (Goggles 3) or bridge_goggles2.py (Goggles 2 / Integra)</p>
@@ -114,7 +115,7 @@ aside{display:grid;gap:14px;align-content:start}
 <script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/cv.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/aruco.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/dictionaries/aruco_4x4_1000.js"></script>
-<script src="web/arcore.js?v=2"></script>
+<script src="web/arcore.js?v=3"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -125,7 +126,7 @@ const COLORS = { gate: '#e628b4', next: '#ffd700', ok: '#3cc83c', sel: '#00a0ff'
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
-let courseData = null, course = null, tracker = null, session = null, calib = null, detector = null, running = false;
+let track = null, osdMap = null, courseData = null, course = null, tracker = null, session = null, calib = null, detector = null, running = false;
 let BUILT = ARCore.BUILTIN;
 
 // ---- courses ----
@@ -162,9 +163,12 @@ function rebuild() {
   const edit = session && session.edit;
   if (video.videoWidth) {
     tracker = new ARCore.Tracker(course, ARCore.camera(video.videoWidth, video.videoHeight, +$('hfov').value || 70, calib));
-    session = new ARCore.Session(course, tracker); session.edit = !!edit;
+    session = new ARCore.Session(course, tracker, +$('modeSel').value || 0); session.edit = !!edit;
+    track = new ARCore.Track(course); osdMap = null;
   }
 }
+$('modeSel').value = String(store.get('bgd-mode', 0));
+$('modeSel').onchange = e => { store.set('bgd-mode', +e.target.value); rebuild(); };
 $('courseSel').onchange = e => { store.set('bgd-last', e.target.value); useCourse(courseList()[e.target.value]); };
 $('hfov').onchange = rebuild; $('scale').onchange = rebuild;
 $('mkSize').value = store.get('bgd-mk', '');
@@ -316,38 +320,196 @@ function loop() {
   const ox = (W - video.videoWidth * sc) / 2, oy = (H - video.videoHeight * sc) / 2;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.drawImage(video, ox, oy, video.videoWidth * sc, video.videoHeight * sc);
   ctx.save(); ctx.translate(ox, oy); ctx.scale(sc, sc);
-  if (tracker.pose) drawWorld(status);
+  if (tracker.pose) drawWorld(status, now);
   ctx.restore();
-  drawHud(status, now);
+  if (session.edit) drawHud(status, now); else drawOsd(status, now, sc, ox, oy);
 }
 function poly(pts) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); }
-function drawWorld() {
+// ---- gates: the gate kit pieces (arcore.js gatePieces), racing line dots, far to near ----
+const rgba = (c, k = 1) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (c[3] * k).toFixed(3) + ')';
+const mixW = (c, k) => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k, c[3]].map((v, i) => i < 3 ? Math.round(v) : v);
+function camPt(X) { const { R, t } = tracker.pose; return [0, 1, 2].map(i => R[i][0] * X[0] + R[i][1] * X[1] + R[i][2] * X[2] + t[i]); }
+function toPx(P) { const c = tracker.cam, [x, y] = ARCore.distort(c, P[0] / P[2], P[1] / P[2]); return [c.fx * x + c.cx, c.fy * y + c.cy]; }
+function drawWorld(status, now) {
   for (const id of tracker.seen) {
     const p = course.markers[id].map(X => tracker.project(X)); if (p.some(v => !v)) continue;
-    ctx.strokeStyle = COLORS.ok; ctx.lineWidth = 3; poly(p); ctx.stroke();
+    ctx.strokeStyle = 'rgba(60,200,60,.8)'; ctx.lineWidth = 2; poly(p); ctx.stroke();
   }
-  const ni = session.edit ? null : session.nextGate(), R = tracker.pose.R, t = tracker.pose.t;
-  const depth = g => { const c = g.c; return Math.hypot(...R.map((r, i) => r[0] * c[0] + r[1] * c[1] + r[2] * c[2] + t[i])); };
-  const order = course.gates.map((g, i) => i).sort((a, b) => depth(course.gates[b]) - depth(course.gates[a]));
-  ctx.globalAlpha = 0.88;
-  for (const i of order) {
-    const g = course.gates[i];
-    ctx.fillStyle = session.edit && i === session.sel ? COLORS.sel : g.passed ? COLORS.ok : i === ni ? COLORS.next : COLORS.gate;
-    for (const q of g.bars()) { const p = tracker.projectPoly(q); if (!p) continue; poly(p); ctx.fill(); }
-    const lp = tracker.project(g.top());
-    if (lp) { ctx.font = '900 34px "Noto Sans KR",sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(i + 1, lp[0] - 10, lp[1]); ctx.fillText(i + 1, lp[0] - 10, lp[1]); }
+  const snap = session.game.snapshot(now), gates = course.gates, ng = gates.length, f = tracker.cam.fx;
+  const state = i => session.edit ? (i === session.sel ? ARCore.NEXT : ARCore.UPCOMING)
+    : snap.passed[i] && !(i === 0 && snap.next === 0) ? ARCore.PASSED : i === snap.next ? ARCore.NEXT : ARCore.UPCOMING;
+  const pieces = [], under = [];
+  gates.forEach((g, i) => ARCore.gatePieces(g, state(i)).forEach(q => {
+    if (q.kind === 'shadow') under.push(q);
+    else if (q.kind === 'poly') { const P = tracker.projectPoly(q.pts, 0.03); if (P) pieces.push({ d: q.pts.reduce((s, X) => s + camPt(X)[2], 0) / q.pts.length, q, P }); }
+    else { const n = q.closed ? q.pts.length : q.pts.length - 1; for (let k = 0; k < n; k++) seg(q, q.pts[k], q.pts[(k + 1) % q.pts.length], pieces); }
+  }));
+  for (const q of under) { const P = tracker.projectPoly(q.pts, 0.03); if (P) { ctx.fillStyle = rgba(q.color); poly(P); ctx.fill(); } }
+  if (track && !session.edit) {                   // racing line: the leg to the next gate in cyan
+    const from = (snap.next - 1 + ng) % Math.max(ng, 1);
+    track.pts.forEach((X, i) => {
+      const P = camPt(X); if (P[2] < 0.25) return;
+      const leg = ng > 1 && track.onLeg(i, from, snap.next), px = toPx(P), r = Math.max(1.5, Math.min(8, f * (leg ? 0.011 : 0.007) / P[2]));
+      ctx.fillStyle = leg ? 'rgba(0,229,255,.95)' : 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(px[0], px[1], r, 0, 7); ctx.fill();
+    });
   }
-  ctx.globalAlpha = 1;
+  pieces.sort((a, b) => b.d - a.d);
+  ctx.lineCap = 'round';
+  for (const p of pieces) {
+    if (p.P) { ctx.fillStyle = rgba(p.q.color); poly(p.P); ctx.fill(); continue; }
+    const { a, b, w, q } = p, c = q.color;
+    const line = (width, col) => { ctx.strokeStyle = col; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
+    if (q.glow > 0) {
+      line(w * 4.2, rgba(c, 0.10 * q.glow)); line(w * 2.2, rgba(c, 0.22 * q.glow));
+      line(w, rgba(mixW(c, 0.25))); line(w * 0.38, rgba(mixW(c, 0.8)));
+    } else line(w, rgba(c));
+  }
+  if (session.edit) gates.forEach((g, i) => {
+    const lp = tracker.project(g.top()); if (!lp) return;
+    ctx.font = '900 34px "Noto Sans KR",sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.fillStyle = i === session.sel ? COLORS.sel : '#fff';
+    ctx.strokeText(i + 1, lp[0] - 10, lp[1]); ctx.fillText(i + 1, lp[0] - 10, lp[1]);
+  });
+}
+function seg(q, A, B, out) {                      // one line segment, clipped at the near plane
+  let a = camPt(A), b = camPt(B); const near = 0.03;
+  if (a[2] < near && b[2] < near) return;
+  const cut = (p, o) => p.map((v, i) => v + (o[i] - v) * (near - p[2]) / (o[2] - p[2]));
+  if (a[2] < near) a = cut(a, b); if (b[2] < near) b = cut(b, a);
+  const z = (a[2] + b[2]) / 2;
+  out.push({ d: z, q, a: toPx(a), b: toPx(b), w: Math.max(1.2, tracker.cam.fx * q.width / z) });
+}
+
+// ---- game OSD (same as the goggles bridge app): drawn in 1280x720 units over the 1920x1080 view ----
+const OW = 1280, OH = 720, INK = '#14101e', CY = '#00e5ff', GR = '#2ee59d', OR = '#ff7a00', GO = '#ffd166', RD = '#ff5c6c';
+const tm = s => isNaN(s) ? '–' : s < 60 ? s.toFixed(2) : Math.floor(s / 60) + ':' + (s % 60).toFixed(2).padStart(5, '0');
+function pill(x0, y0, x1, y1, r, fill) {
+  ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.24)'; ctx.lineWidth = 2; ctx.stroke();
+}
+function fancy(txt, x, y, size, top, bottom, outline, shadow, align = 'left') {
+  ctx.font = 'italic 900 ' + size + 'px "Noto Sans KR",system-ui,sans-serif'; ctx.textAlign = align; ctx.lineJoin = 'round';
+  if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = size * 0.06; ctx.shadowOffsetX = size * 0.03; ctx.shadowOffsetY = size * 0.05; }
+  ctx.strokeStyle = INK; ctx.lineWidth = outline * 2; ctx.strokeText(txt, x, y);
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  const g = ctx.createLinearGradient(0, y - size * 0.78, 0, y); g.addColorStop(0, top); g.addColorStop(1, bottom);
+  ctx.fillStyle = g; ctx.fillText(txt, x, y); ctx.textAlign = 'left';
+}
+function plain(txt, x, y, size, col, align = 'left') { ctx.font = '700 ' + size + 'px "Noto Sans KR",system-ui,sans-serif'; ctx.textAlign = align; ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.textAlign = 'left'; }
+function checker(x, y, c) {
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { ctx.fillStyle = (i + j) % 2 ? '#141414' : '#fff'; ctx.fillRect(x + i * c, y + j * c, c, c); }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + c * 4.5); ctx.stroke();
+}
+function drawOsd(status, now, sc, ox, oy) {
+  const s = session.game.snapshot(now), S = view.width / OW, pose = tracker.pose;
+  const toO = px => [(ox + px[0] * sc) / S, (oy + px[1] * sc) / S];
+  ctx.save(); ctx.scale(S, S);
+  // marker tracking
+  pill(20, 18, 248, 58, 20, 'rgba(12,14,20,.78)');
+  ctx.fillStyle = status === 'tracking' ? GR : status === 'holding' ? GO : RD; ctx.beginPath(); ctx.arc(42, 38, 7, 0, 7); ctx.fill();
+  plain(status === 'tracking' ? 'TRACKING' : status === 'holding' ? 'HOLD' : 'NO MARKERS', 58, 44, 16, '#fff');
+  if (status === 'tracking') plain(tracker.seen.length + (tracker.seen.length === 1 ? ' marker' : ' markers'), 156, 44, 15, 'rgba(255,255,255,.6)');
+  minimap(s, pose);
+  // in the room: lap board over the start gate, NEXT over the gate to fly
+  if (pose && course.gates.length) {
+    const g0 = course.gates[0], bp = tracker.project([g0.base[0], g0.base[1], g0.topZ() + 0.1]);
+    if (bp) {
+      const [x, y] = toO(bp), fin = s.raceLaps && s.started && s.lap >= s.raceLaps;
+      ctx.strokeStyle = '#28282c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 40, y - 34); ctx.lineTo(x - 22, y - 2); ctx.moveTo(x + 40, y - 34); ctx.lineTo(x + 22, y - 2); ctx.stroke();
+      pill(x - 60, y - 4, x + 60, y + 58, 10, 'rgba(24,24,28,.96)');
+      fancy(!s.started ? 'START' : s.raceLaps ? (fin ? 'FINAL' : s.lap + '/' + s.raceLaps) : 'LAP ' + s.lap, x, y + 41, 30, fin ? '#ffec78' : '#fff', fin ? '#ff9600' : '#d2dceb', 2, false, 'center');
+    }
+    const gn = course.gates[s.next];
+    if (gn && (s.started || s.next !== 0)) {
+      const c = gn.centre(), np = tracker.project([c[0], c[1], gn.topZ() + 0.04]);
+      if (np) { const [x, y] = toO(np); fancy('NEXT', x, y - 6, 28, '#a0faff', '#00d2f0', 3, false, 'center'); }
+    }
+  }
+  // lap and gate pills
+  pill(20, OH - 72, 186, OH - 22, 25, 'rgba(12,14,20,.78)'); checker(38, OH - 61, 6);
+  if (s.raceLaps) fancy((s.phase === 'finished' ? s.raceLaps : s.started ? s.lap : 0) + '/' + s.raceLaps, 78, OH - 33, 34, '#fff', '#dce4f0', 2.5, false);
+  else { fancy(s.started ? String(s.lap) : '–', 78, OH - 33, 34, '#fff', '#dce4f0', 2.5, false); plain('LAP', 122, OH - 40, 14, 'rgba(255,255,255,.6)'); }
+  pill(196, OH - 72, 372, OH - 22, 25, 'rgba(12,14,20,.78)');
+  ctx.strokeStyle = CY; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(222, OH - 47, 11, 0, 7); ctx.stroke();
+  fancy(s.gatesDone + '/' + s.passed.length, 246, OH - 33, 34, '#78f5ff', '#00c8eb', 2.5, false);
+  // clock
+  const race = s.raceLaps > 0, running = race ? s.phase === 'racing' || s.phase === 'finished' : s.started;
+  fancy(running ? tm(race ? s.raceTime : s.lapTime) : '0.00', OW - 30, OH - 26, 104, running ? '#ffec78' : '#e6e8ee', running ? '#ff9600' : '#a0a6b4', 7, true, 'right');
+  let y = OH - 128;
+  if (race && s.started) { fancy('LAP ' + tm(s.lapTime), OW - 36, y, 26, '#fff', '#dce4f0', 3.5, false, 'right'); y -= 34; }
+  if (!isNaN(s.best)) fancy('BEST ' + tm(s.best), OW - 36, y, 26, '#beffdc', GR, 3.5, false, 'right');
+  // centre: countdown / result / toasts / hints
+  const W2 = OW / 2;
+  if (s.phase === 'finished') {
+    const n = s.lapTimes.length, w = 420, h = 200 + n * 40, x0 = W2 - w / 2, y0 = 110, best = Math.min(...s.lapTimes);
+    pill(x0, y0, x0 + w, y0 + h, 26, 'rgba(12,14,20,.88)');
+    fancy('FINISH', W2, y0 + 62, 50, '#fff', '#ffc83c', 5, true, 'center');
+    fancy(tm(s.raceTime), W2, y0 + 136, 66, '#ffec78', '#ff9600', 6, true, 'center');
+    s.lapTimes.forEach((v, i) => { const yy = y0 + 186 + i * 40, b = v === best; plain('LAP ' + (i + 1), x0 + 70, yy, 20, 'rgba(255,255,255,.6)');
+      fancy(tm(v), x0 + w - 70, yy + 2, 28, b ? '#beffdc' : '#fff', b ? GR : '#dce4f0', 3, false, 'right'); });
+    plain('NEXT RACE IN ' + Math.ceil(s.resultLeft), W2, y0 + h + 34, 17, 'rgba(255,255,255,.8)', 'center');
+  } else if (s.phase === 'countdown') {
+    if (s.toast === 'FALSE START') fancy('FALSE START', W2, 70, 40, '#ffc8c8', RD, 4, true, 'center');
+    fancy(String(Math.max(1, s.countdown)), W2, 250, 150, '#fff', '#ffc83c', 9, true, 'center');
+    fancy('GET READY', W2, 300, 34, '#fff', '#dce4f0', 4, true, 'center');
+  } else if (s.phase === 'waiting' && !s.toast) {
+    const ok = !!pose; pill(W2 - 190, 24, W2 + 190, 68, 22, ok ? 'rgba(0,229,255,.9)' : 'rgba(12,14,20,.78)');
+    plain(ok ? 'RACE · ' + s.raceLaps + ' LAPS · HOLD AT THE START' : 'RACE · SHOW THE COURSE MARKERS', W2, 54, 18, ok ? '#00141a' : '#fff', 'center');
+  } else if (s.toast) {
+    if (s.toast === 'FINAL LAP') {
+      fancy('FINAL LAP', W2, 80, 48, '#ffec78', '#ff9600', 5, true, 'center');
+      if (!isNaN(s.delta) && s.lap > 1) { const fa = s.delta < 0; fancy(tm(s.last) + '  ' + (s.delta >= 0 ? '+' : '') + s.delta.toFixed(2), W2, 130, 30, fa ? '#beffdc' : '#ffc8c8', fa ? GR : RD, 3.5, true, 'center'); }
+    } else if (s.toast === 'GO!' || s.toast === 'RESTART') fancy(s.toast, W2, 150, 92, '#fff', '#ffc83c', 7, true, 'center');
+    else {
+      fancy(s.toast, W2, 70, 34, s.toastGood ? '#beffdc' : '#fff', s.toastGood ? GR : '#dce4f0', 4, true, 'center');
+      fancy(tm(s.last), W2, 140, 64, '#ffec78', '#ff9600', 6, true, 'center');
+      if (!isNaN(s.delta)) { const fa = s.delta < 0; fancy((s.delta >= 0 ? '+' : '') + s.delta.toFixed(2), W2, 188, 34, fa ? '#beffdc' : '#ffc8c8', fa ? GR : RD, 4, true, 'center'); }
+    }
+  } else if (!s.started) {
+    pill(W2 - 170, 24, W2 + 170, 68, 22, pose ? 'rgba(0,229,255,.9)' : 'rgba(12,14,20,.78)');
+    plain(pose ? 'FLY THROUGH START' : 'SHOW THE COURSE MARKERS', W2, 54, pose ? 20 : 19, pose ? '#00141a' : '#fff', 'center');
+  }
+  if (toastMsg && performance.now() - toastT < 3000) plain(toastMsg, W2, OH - 30, 18, COLORS.next, 'center');
+  ctx.restore();
+}
+function minimap(s, pose) {
+  const mx0 = OW - 250, my0 = 18, mw = 230, mh = 200;
+  pill(mx0, my0, mx0 + mw, my0 + mh, 22, 'rgba(12,14,20,.47)');
+  if (!track || !track.pts.length || !course.gates.length) return;
+  if (!osdMap) {                                    // fit the course into the box once
+    const all = track.pts.concat(course.gates.map(g => g.base)), xs = all.map(p => p[0]), ys = all.map(p => p[1]), pad = 26;
+    const lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)];
+    const k = Math.min((mw - 2 * pad) / Math.max(hi[0] - lo[0], 0.1), (mh - 2 * pad) / Math.max(hi[1] - lo[1], 0.1));
+    const offX = mx0 + pad + ((mw - 2 * pad) - (hi[0] - lo[0]) * k) / 2, offY = my0 + mh - pad - ((mh - 2 * pad) - (hi[1] - lo[1]) * k) / 2;
+    osdMap = p => [offX + (p[0] - lo[0]) * k, offY - (p[1] - lo[1]) * k];
+  }
+  const M = osdMap, P = track.pts, ng = course.gates.length, from = (s.next - 1 + ng) % ng;
+  const path = pts => { ctx.beginPath(); pts.forEach((p, i) => { const q = M(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  path(P); ctx.closePath(); ctx.strokeStyle = 'rgba(20,22,32,.9)'; ctx.lineWidth = 17; ctx.stroke(); ctx.strokeStyle = '#e1e4eb'; ctx.lineWidth = 11; ctx.stroke();
+  const a = track.gateAt[from], b = track.gateAt[s.next], leg = [];
+  if (a !== b) for (let k = a; k !== b; k = (k + 1) % P.length) leg.push(P[k]);
+  if (leg.length) { leg.push(P[b]); path(leg); ctx.strokeStyle = CY; ctx.lineWidth = 6; ctx.stroke(); }
+  course.gates.forEach((g, i) => {
+    const [x, y] = M(g.base);
+    if (i === 0) { ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fill(); checker(x - 7, y - 7, 3.5); return; }
+    const r = i === s.next ? 11 : 9;
+    ctx.fillStyle = g.type === 'flag' ? GO : s.passed[i] ? GR : i === s.next ? CY : '#fff';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#141620'; ctx.lineWidth = 3; ctx.stroke();
+    plain(String(i), x, y + 4, 11, '#0a0c12', 'center');
+  });
+  if (pose) {
+    const c = tracker.position(), R = pose.R, fw = [R[2][0], R[2][1]], h = Math.atan2(fw[0], fw[1]);
+    let [x, y] = M(c); x = Math.max(mx0 + 14, Math.min(mx0 + mw - 14, x)); y = Math.max(my0 + 14, Math.min(my0 + mh - 14, y));
+    const fx = Math.sin(h), fy = -Math.cos(h);
+    ctx.beginPath(); ctx.moveTo(x + fx * 14, y + fy * 14); ctx.lineTo(x - fx * 8 - fy * 9, y - fy * 8 + fx * 9); ctx.lineTo(x - fx * 8 + fy * 9, y - fy * 8 - fx * 9); ctx.closePath();
+    ctx.fillStyle = OR; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  }
 }
 function drawHud(status, now) {
   const lines = [[{ tracking: 'markers ' + tracker.seen.join(','), holding: 'holding markers', lost: 'no markers in view' }[status],
     { tracking: COLORS.ok, holding: '#00c8ff', lost: '#ff5050' }[status]]];
   const gates = course.gates, ni = session.nextGate();
-  if (session.edit) lines.push(['EDIT · ' + gates.length + ' gates · selected ' + (session.sel === null ? '-' : session.sel + 1), '#fff']);
-  else {
-    lines.push([ni === null ? 'Finished! Press r to restart' : 'Gate ' + gates.filter(g => g.passed).length + '/' + gates.length + '   ' + (now - session.lapStart).toFixed(1) + ' s', '#fff']);
-    if (session.laps.length) lines.push(['Last ' + session.laps[session.laps.length - 1].toFixed(2) + ' s · best ' + Math.min(...session.laps).toFixed(2) + ' s', '#fff']);
-  }
+  lines.push(['EDIT · ' + gates.length + ' gates · selected ' + (session.sel === null ? '-' : session.sel + 1), '#fff']);
   if (session.msg && now - session.msgT < 2.5) lines.push([session.msg, COLORS.next]);
   if (toastMsg && performance.now() - toastT < 3000) lines.push([toastMsg, COLORS.next]);
   ctx.font = '700 34px "Noto Sans KR",sans-serif';

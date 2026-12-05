@@ -27,6 +27,8 @@
 
 - **카메라 시작 버튼 없음**: USB FPV 수신기를 꽂으면 자동으로 잡아서 켠다 (노트북 내장 카메라는 건너뜀, "노트북 카메라로 테스트" 버튼으로만 사용)
 - 마커를 잠깐 놓쳐도(빠른 비행, 블러) 0.4초 동안 직전 속도로 위치를 예측
+- **게이트 키트·게임 OSD·레이스 모드** (휴대폰 앱과 같은 화면): 링·체커 링·큐브·2단 더블·플래그·LED 게이트, 바닥 레이싱
+  라인, 골드 랩타임·미니맵·랩 보드, **Mode**에서 연습 / 레이스 3랩·5랩(3·2·1 카운트다운, FALSE START, 결과 카드)
 - 코스 선택, 게이트 편집(버튼·키보드), 내 코스 저장(브라우저), 코스 JSON 받기·열기
 - **마커 인쇄**: 코스에 필요한 마커를 실제 크기(mm)로 인쇄 — 인쇄 창에서 100% 크기로. A4보다 큰 마커는 A4 여러 장으로 나눠 인쇄(붙여서 사용), 인쇄소용 PNG 받기도 가능
 - **마커 크기 선택**(10~100cm): 아날로그 드론은 빨라서 50cm 이상 큰 마커가 필요하다
@@ -54,8 +56,15 @@ APK: [Releases](https://github.com/devilcg/goggles2-android-bridge/releases/late
 - **코스**: 기본 코스 **AERORUSH Room Circuit 01**(15.4m, 게이트 7개, 20cm 마커 6장) + 이 저장소의 코스 22개.
   마커는 이 저장소에서 인쇄: 웹 버전 *Print markers*(그룹 "AERORUSH gate kit") 또는
   `python mr_gates.py --course courses/aerorush_room01.json --print-markers`.
-- 코스 파일 형식은 같다. 앱은 게이트마다 `type`(ring, small, cube, double, flag, hex, square), `zc`, `size`, `take`와
-  레이싱 라인 `line`을 더 읽는다. PC·웹 버전은 이 값들을 무시하고 사각 프레임으로 그린다.
+- **웹 버전도 같은 게이트·OSD·레이스 모드**를 그린다 (아래는 웹 버전에서 합성 영상으로 실제 마커 인식을 돌린 화면).
+- 코스 파일 형식은 같다. 게이트마다 `type`(ring, small, cube, double, flag, hex, square), `zc`, `size`, `take`와
+  레이싱 라인 `line`이 더 있다. PC 버전(`mr_gates.py`)은 아직 이 값들을 무시하고 사각 프레임으로 그린다.
+
+<p align="center">
+  <img src="docs/web-gate-kit-practice.png" width="49%" alt="웹 버전 연습 모드: START 통과 직후 GO!">
+  <img src="docs/web-gate-kit-race.png" width="49%" alt="웹 버전 레이스 모드: 카운트다운 중 FALSE START">
+</p>
+<p align="center"><sub>웹 버전: 연습 모드 START 통과 직후(왼쪽), 레이스 모드 카운트다운 중 FALSE START(오른쪽)</sub></p>
 
 ## 코스 (22개)
 
@@ -201,6 +210,7 @@ pip install pytest && python -m pytest -q tests
 - [ ] 빠른 비행: 드론 자이로(ELRS 텔레메트리) 합치기
 - [ ] 지연 측정 (카메라 → 고글 end-to-end)
 - [x] **휴대폰 앱 버전**(고글2 브리지): 게이트 키트, 레이싱 라인, 게임 OSD·미니맵, 레이스 모드, Room Circuit 01 (12/06)
+- [x] 웹 버전에도 게이트 키트·게임 OSD·레이스 모드 (12/06)
 - [ ] 게임: 베스트랩 저장, 동호회 리더보드, 고스트
 - [ ] 드론에듀패스 웹 시뮬레이터와 코스 공유
 

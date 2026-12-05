@@ -118,13 +118,39 @@
     return [P(-s, s), P(s, s), P(s, -s), P(-s, -s)];
   }
 
+  // Gate types (the AERORUSH gate kit, same as the goggles bridge app): ring (pole ring), small (checker ring), cube,
+  // double (hexagon with a square on top: take the top), flag (fly around it on its +u side), hex / square (LED),
+  // and frame (the square frame: no type, z0, w, h).
+  const GATE_DEF = { ring: [0.54, 0.62], small: [0.38, 0.23], cube: [0.52, 0.42], double: [0.46, 0.27], flag: [1.0, 0.95],
+    hex: [0.60, 0.33], square: [0.50, 0.36] };
   class Gate {
     constructor(spec, scale) { this.spec = JSON.parse(JSON.stringify(spec)); this.scale = scale; this.passed = false; this.lastSide = null; }
-    get c() { const s = this.spec; return mul([s.pos[0], s.pos[1], s.z0 || 0], this.scale); }
+    get type() { return GATE_DEF[this.spec.type] ? this.spec.type : 'frame'; }
+    get typed() { return this.type !== 'frame'; }
+    get base() { return mul([this.spec.pos[0], this.spec.pos[1], 0], this.scale); }
+    get size() { return this.typed ? (this.spec.size || GATE_DEF[this.type][0]) * this.scale : this.w; }
+    get zc() { return this.typed ? (this.spec.zc !== undefined ? this.spec.zc : GATE_DEF[this.type][1]) * this.scale : (this.spec.z0 || 0) * this.scale + this.h / 2; }
+    get hexR() { return 0.26 * this.size / 0.46; }
+    get zcTop() { return this.zc + this.hexR * 0.87 + this.size / 2 + 0.03 * this.scale; }
+    get c() {                                            // frame: bottom centre (as before); typed: middle of the opening
+      if (!this.typed) { const s = this.spec; return mul([s.pos[0], s.pos[1], s.z0 || 0], this.scale); }
+      return this.centre();
+    }
+    centre() {
+      const b = this.base;
+      if (this.type === 'double') return [b[0], b[1], this.zcTop];
+      if (this.type === 'flag') return add(add(b, mul(this.u, this.size / 2)), [0, 0, 0.5]);
+      return [b[0], b[1], this.zc];
+    }
+    topZ() {
+      const z = this.zc, s = this.size;
+      return { ring: z + s / 2 + 0.12, double: this.zcTop + s / 2 + 0.05, flag: z + 0.08, hex: z + s / 2 * 0.87 + 0.05, cube: z + s / 2 + 0.2 }[this.type]
+        || z + (this.typed ? s : this.h) / 2 + 0.05;
+    }
     get u() { return mv(rotZ(this.spec.yaw || 0), [1, 0, 0]); }
     get n() { return mv(rotZ(this.spec.yaw || 0), [0, 1, 0]); }
     get w() { return (this.spec.w || 0.16) * this.scale; }
-    get h() { return (this.spec.h || 0.16) * this.scale; }
+    get h() { return (this.spec.h || this.spec.w || 0.16) * this.scale; }
     get t() { return (this.spec.t || (this.spec.w || 0.16) * 0.15) * this.scale; }
     corner(s, z) { return add(add(this.c, mul(this.u, s)), [0, 0, z]); }
     bars() {
@@ -134,13 +160,228 @@
       q.push([C(-w2, 0), C(w2, 0), C(w2, t), C(-w2, t)]);
       return q;
     }
-    top() { return this.corner(0, this.h + this.t * 2.5); }
+    top() { return this.typed ? [...this.base.slice(0, 2), this.topZ()] : this.corner(0, this.h + this.t * 2.5); }
+    inOpening(s, z) {
+      const r = this.size / 2, zc = this.zc, circ = (dz, rr) => s * s + dz * dz < rr * rr;
+      switch (this.type) {
+        case 'ring': return circ(z - zc, r - 0.06);
+        case 'small': return circ(z - zc, r - 0.03);
+        case 'hex': return circ(z - zc, r * 0.86);
+        case 'cube': return Math.abs(s) < r - 0.055 && Math.abs(z - zc) < r - 0.055;
+        case 'double': return (Math.abs(s) < r - 0.03 && Math.abs(z - this.zcTop) < r - 0.03) || (this.spec.take === 'any' && circ(z - zc, this.hexR * 0.86));
+        case 'flag': return s > 0.05 && s < this.size && z > 0 && z < 1.6;
+        case 'square': return Math.abs(s) < r && Math.abs(z - zc) < r;
+        default: return Math.abs(s) < this.w / 2 && z > 0 && z < this.h;
+      }
+    }
     checkPass(cam) {
-      const d = sub(cam, this.c), side = dot(d, this.n);
+      const d = sub(cam, this.typed ? this.base : this.c), side = dot(d, this.n);
       const crossed = this.lastSide !== null && (this.lastSide < 0) !== (side < 0);
       this.lastSide = side;
-      if (crossed && Math.abs(dot(d, this.u)) < this.w / 2 && d[2] > 0 && d[2] < this.h) { this.passed = true; return true; }
+      if (crossed && this.inOpening(dot(d, this.u), this.typed ? cam[2] : d[2])) { this.passed = true; return true; }
       return false;
+    }
+  }
+
+  // ---------- the look of each gate type: pieces in world coordinates (same as the app's GateModel) ----------
+  // {kind: 'poly' | 'line' | 'shadow', pts, color: [r, g, b, a], width (m), glow, closed}
+  const C = { red: [229, 57, 53], white: [244, 244, 242], dark: [42, 42, 46], black: [24, 24, 27], cyan: [0, 229, 255],
+    green: [46, 229, 157], amber: [255, 179, 71], ice: [175, 196, 240], magenta: [255, 61, 168], violet: [138, 92, 255], gold: [255, 209, 102] };
+  const UPCOMING = 0, NEXT = 1, PASSED = 2;
+  function superellipse(r, p, t) { const co = Math.cos(t), si = Math.sin(t); return [r * Math.sign(co) * Math.abs(co) ** (2 / p), r * Math.sign(si) * Math.abs(si) ** (2 / p)]; }
+  function rounded(P, r, n) {
+    const out = [], k = P.length;
+    for (let i = 0; i < k; i++) {
+      const a = P[(i + k - 1) % k], b = P[i], c = P[(i + 1) % k];
+      const la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      const p1 = [b[0] + (a[0] - b[0]) / la * r, b[1] + (a[1] - b[1]) / la * r], p2 = [b[0] + (c[0] - b[0]) / lc * r, b[1] + (c[1] - b[1]) / lc * r];
+      for (let j = 0; j < n; j++) { const s = j / (n - 1); out.push([(1 - s) ** 2 * p1[0] + 2 * (1 - s) * s * b[0] + s * s * p2[0], (1 - s) ** 2 * p1[1] + 2 * (1 - s) * s * b[1] + s * s * p2[1]]); }
+    }
+    return out;
+  }
+  const hexagon = r => rounded([0, 60, 120, 180, 240, 300].map(d => [r * Math.cos(d * Math.PI / 180), r * Math.sin(d * Math.PI / 180)]), r * 0.18, 6);
+  const roundRect = (w, h) => rounded([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], Math.min(w, h) * 0.2, 8);
+
+  function gatePieces(g, state) {
+    const out = [], a = state === PASSED ? 0.5 : 1, b = g.base, u = g.u, n = g.n;
+    const at = (s, z, o = 0) => [b[0] + u[0] * s + n[0] * o, b[1] + u[1] * s + n[1] * o, z];
+    const col = (c, al = a) => [c[0], c[1], c[2], al];
+    const poly = (c, ...pts) => out.push({ kind: 'poly', pts, color: col(c) });
+    const line = (c, w, p0, p1) => out.push({ kind: 'line', pts: [p0, p1], color: col(c), width: w, glow: 0, closed: false });
+    const neon = (c, w, loop, closed = true) => out.push({ kind: 'line', pts: loop, color: col(state === NEXT ? C.cyan : state === PASSED ? C.green : c), width: w,
+      glow: state === NEXT ? 1.4 : state === PASSED ? 0.4 : 1, closed });
+    const shadow = (rx, ry) => out.push({ kind: 'shadow', pts: [...Array(28)].map((_, i) => at(rx * Math.cos(i / 28 * 2 * Math.PI), 0.002, ry * Math.sin(i / 28 * 2 * Math.PI))), color: [0, 0, 0, 0.28 * a] });
+    const band = (zc, outer, inner, p, off, segs, colour, alongU = true) => {
+      const P = (r, t) => { const q = superellipse(r, p, t); return alongU ? at(q[0], zc + q[1], off) : at(off, zc + q[1], q[0]); };
+      const o = [], i = [];
+      for (let k = 0; k <= segs; k++) { const t = 2 * Math.PI * k / segs; o.push(P(outer, t)); i.push(P(inner, t)); }
+      for (let k = 0; k < segs; k++) poly(colour(k, segs), o[k], o[k + 1], i[k + 1], i[k]);
+      for (let k = 0; k < segs; k++) { line(C.black, 0.005, o[k], o[k + 1]); line(C.black, 0.005, i[k], i[k + 1]); }
+      if (state === NEXT) out.push({ kind: 'line', pts: [...Array(segs)].map((_, k) => P(outer + 0.012, 2 * Math.PI * k / segs)), color: [...C.cyan, 1], width: 0.012, glow: 1.4, closed: true });
+    };
+    const near = (d, list, w) => list.some(c => Math.abs(d - c) < w);
+    const racing = (k, nn) => near((k + 0.5) / nn * 360, [0, 90, 180, 270, 360], 18) ? C.red : C.white;
+    const stripes = (k, nn) => near((k + 0.5) / nn * 360, [45, 135, 225, 315], 20) ? C.red : C.white;
+    const led = (outline, zc, c, stand) => {
+      let bottom = Infinity, half = 0;
+      const loop = outline.map(([s, z]) => { bottom = Math.min(bottom, zc + z); half = Math.max(half, Math.abs(s)); return at(s, zc + z); });
+      if (stand) {
+        shadow(half * 1.05, 0.08);
+        poly(C.black, at(-0.08, 0.003, -0.05), at(0.08, 0.003, -0.05), at(0.08, 0.04, 0.05), at(-0.08, 0.04, 0.05));
+        if (bottom > 0.05) line(C.dark, 0.014, at(0, 0.04), at(0, bottom));
+      }
+      neon(c, 0.03, loop);
+    };
+    const R = g.size / 2, zc = g.zc;
+    switch (g.type) {
+      case 'ring':
+        shadow(R + 0.07, 0.06);
+        for (const s of [-1, 1]) {
+          line(C.dark, 0.012, at(s * (R + 0.015), 0), at(s * (R + 0.015), zc + 0.12));
+          line(C.dark, 0.01, at(s * (R + 0.015), 0.005, -0.08), at(s * (R + 0.015), 0.005, 0.08));
+          poly(C.black, at(s * R, zc - 0.12), at(s * (R + 0.03), zc - 0.12), at(s * (R + 0.03), zc + 0.12), at(s * R, zc + 0.12));
+        }
+        band(zc, R, R - 0.06, 2, 0, 48, racing); break;
+      case 'small':
+        shadow(R + 0.03, 0.05);
+        poly(C.black, at(-0.07, 0.003, -0.04), at(0.07, 0.003, -0.04), at(0.07, 0.04, 0.04), at(-0.07, 0.04, 0.04));
+        if (zc - R > 0.04) line(C.dark, 0.012, at(0, 0), at(0, zc - R));
+        band(zc, R, R - 0.03, 2, 0, 36, k => k % 2 ? C.white : C.red); break;
+      case 'cube':
+        shadow(R + 0.1, R + 0.1);
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) line(C.dark, 0.01, at(sx * R, 0, sy * R), at(sx * R, zc + 0.2, sy * R));
+        for (const off of [-R, R]) { band(zc, R, R - 0.055, 4, off, 40, stripes); band(zc, R, R - 0.055, 4, off, 40, stripes, false); }
+        break;
+      case 'double': {
+        led(hexagon(g.hexR), zc, C.magenta, true);
+        const top = zc + g.hexR * 0.87;
+        line(C.black, 0.012, at(-0.06, top - 0.02), at(-0.06, top + 0.05)); line(C.black, 0.012, at(0.06, top - 0.02), at(0.06, top + 0.05));
+        led(roundRect(g.size, g.size), g.zcTop, C.violet, false); break;
+      }
+      case 'flag': {
+        line(C.dark, 0.01, at(-0.12, 0.005), at(0.12, 0.005)); line(C.dark, 0.01, at(0, 0.005, -0.12), at(0, 0.005, 0.12));
+        line(C.dark, 0.011, at(0, 0), at(0, zc));
+        poly(C.red, at(0, zc), ...[...Array(11)].map((_, k) => at(-(0.16 * Math.sin(Math.PI * k / 10) + 0.02 * k / 10), zc - 0.5 * k / 10)));
+        poly(C.white, at(0, zc - 0.06), at(-0.11, zc - 0.16), at(-0.11, zc - 0.3), at(0, zc - 0.36));
+        const r = Math.min(0.5, g.size * 0.4), c = state === NEXT ? C.cyan : C.gold;
+        for (let k = 0; k < 14; k++) {
+          const t0 = (-100 + k * 20) * Math.PI / 180, t1 = t0 + 11 * Math.PI / 180;
+          out.push({ kind: 'line', pts: [at(r * Math.cos(t0), 0.004, r * Math.sin(t0)), at(r * Math.cos(t1), 0.004, r * Math.sin(t1))], color: col(c), width: 0.012, glow: state === NEXT ? 1.4 : 0.8, closed: false });
+        }
+        break;
+      }
+      case 'hex': led(hexagon(R), zc, C.amber, true); break;
+      case 'square': led(roundRect(g.size, g.size), zc, C.ice, true); break;
+      default: led(roundRect(g.w, g.h), zc, C.ice, true);
+    }
+    return out;
+  }
+
+  // ---------- racing line: closed Catmull-Rom through the course's line (or the gates), a dot every 12 cm ----------
+  class Track {
+    constructor(course) {
+      let way = (course.data.line || []).map(p => mul(p, course.scale));
+      if (way.length < 3) way = course.gates.map(g => g.centre ? g.centre() : g.c);
+      const dense = [], n = way.length;
+      for (let i = 0; i < n && n >= 2; i++) {
+        const [p0, p1, p2, p3] = [way[(i + n - 1) % n], way[i], way[(i + 1) % n], way[(i + 2) % n]];
+        for (let k = 0; k < 24; k++) {
+          const s = k / 24;
+          dense.push([0, 1, 2].map(j => 0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * s + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * s * s + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * s ** 3)));
+        }
+      }
+      this.pts = []; this.length = 0; let carry = 0;
+      for (let i = 0; i < dense.length; i++) {
+        const a = dense[i], b = dense[(i + 1) % dense.length], d = norm(sub(b, a));
+        let s = carry; while (s < d) { this.pts.push(add(a, mul(sub(b, a), s / d))); s += 0.12; }
+        carry = s - d; this.length += d;
+      }
+      this.gateAt = course.gates.map(g => {
+        const c = g.typed ? g.centre() : g.c; let best = Infinity, bi = 0;
+        this.pts.forEach((p, i) => { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; if (d < best) { best = d; bi = i; } });
+        return bi;
+      });
+    }
+    onLeg(i, from, to) {
+      if (!this.pts.length || from < 0 || to < 0) return false;
+      const a = this.gateAt[from], b = this.gateAt[to];
+      if (a === b) return false;
+      return a < b ? i >= a && i <= b : i >= a || i <= b;
+    }
+  }
+
+  // ---------- the lap game (same rules as the app): practice, or a race of N laps with a 3-2-1 countdown ----------
+  const READY_S = 1, COUNTDOWN_S = 3, RESULT_S = 10, TOAST_S = 2.5;
+  class Game {
+    constructor(course, raceLaps = 0) {
+      this.course = course; this.raceLaps = raceLaps; this.phase = raceLaps > 0 ? 'waiting' : 'practice';
+      this.started = false; this.lap = 0; this.laps = []; this.raceTimes = []; this.best = NaN; this.last = NaN; this.delta = NaN;
+      this.trackedSince = -1; this.status = 'lost'; this.toast = null; this.toastT = -9;
+    }
+    say(m, good, now) { this.toast = m; this.toastGood = good; this.toastT = now; }
+    nextGate() {
+      const g = this.course.gates; if (!this.started) return 0;
+      for (let i = 1; i < g.length; i++) if (!g[i].passed) return i;
+      return 0;
+    }
+    // status: tracker status; pos: camera position or null
+    update(status, pos, now) {
+      if (status === 'tracking' && this.status !== 'tracking' && this.trackedSince < 0) this.trackedSince = now;
+      if (status === 'lost') this.trackedSince = -1;
+      this.status = status;
+      this.tick(now);
+      if (status === 'tracking' && pos) this.fly(pos, now);
+    }
+    tick(now) {
+      if (this.phase === 'waiting' && this.status === 'tracking' && this.trackedSince >= 0 && now - this.trackedSince >= READY_S) { this.phase = 'countdown'; this.countStart = now; }
+      else if (this.phase === 'countdown' && now - this.countStart >= COUNTDOWN_S) { this.phase = 'racing'; this.goTime = now; this.raceTimes = []; this.say('GO!', true, now); }
+      else if (this.phase === 'finished' && now - this.finishTime >= RESULT_S) {
+        this.course.restart(); this.started = false; this.lap = 0; this.phase = 'waiting';
+        this.trackedSince = this.status === 'tracking' ? now - READY_S : -1;
+      }
+    }
+    fly(cam, now) {
+      let g = this.course.gates;
+      if (!g.length || this.phase === 'waiting' || this.phase === 'finished') return;
+      if (this.phase === 'countdown') {
+        if (g[0].checkPass(cam)) { g[0].passed = false; this.countStart = now; this.say('FALSE START', false, now); }
+        return;
+      }
+      const target = this.nextGate();
+      if (!g[target].checkPass(cam)) return;
+      if (!this.started) {
+        this.started = true; this.lap = 1; this.lapStart = now;
+        if (this.phase === 'practice') this.say('GO!', true, now); else if (this.raceLaps === 1) this.say('FINAL LAP', true, now);
+      } else if (target === 0) {
+        this.last = now - this.lapStart; this.delta = isNaN(this.best) ? NaN : this.last - this.best;
+        const pb = isNaN(this.best) || this.last < this.best; if (pb) this.best = this.last;
+        this.laps.push(this.last);
+        this.course.restart(); g = this.course.gates; g[0].passed = true;
+        if (this.phase === 'racing') {
+          this.raceTimes.push(this.last);
+          if (this.raceTimes.length >= this.raceLaps) {
+            this.phase = 'finished'; this.finishTime = now; this.total = now - this.goTime; this.started = false; this.say('FINISH', true, now); return;
+          }
+          this.lap++; this.lapStart = now;
+          this.say(this.lap === this.raceLaps ? 'FINAL LAP' : pb ? 'BEST LAP' : 'LAP', pb || this.lap === this.raceLaps, now); return;
+        }
+        this.lap++; this.lapStart = now; this.say(pb ? 'BEST LAP' : 'LAP', pb, now);
+      }
+    }
+    restart(now) {
+      this.course.restart(); this.laps = []; this.raceTimes = []; this.started = false; this.lap = 0; this.best = this.last = this.delta = NaN;
+      if (this.raceLaps > 0) { this.phase = 'waiting'; this.trackedSince = this.status === 'tracking' ? now : -1; }
+      this.say('RESTART', true, now);
+    }
+    snapshot(now) {
+      this.tick(now);
+      const g = this.course.gates;
+      return { status: this.status, phase: this.phase, raceLaps: this.raceLaps, passed: g.map(x => x.passed), gatesDone: g.filter(x => x.passed).length,
+        next: this.nextGate(), started: this.started, lap: this.lap, lapTime: this.started ? now - this.lapStart : 0, best: this.best, last: this.last,
+        delta: this.delta, raceTime: this.phase === 'racing' ? now - this.goTime : this.phase === 'finished' ? this.total : 0,
+        countdown: this.phase === 'countdown' ? Math.ceil(COUNTDOWN_S - (now - this.countStart)) : 0, lapTimes: this.raceTimes.slice(),
+        resultLeft: this.phase === 'finished' ? Math.max(0, RESULT_S - (now - this.finishTime)) : 0,
+        toast: this.toast && now - this.toastT < TOAST_S ? this.toast : null, toastGood: this.toastGood };
     }
   }
 
@@ -311,21 +552,19 @@
 
   // ---------- session: play + edit ----------
   class Session {
-    constructor(course, tracker) { this.course = course; this.tracker = tracker; this.edit = false; this.sel = course.gates.length - 1; this.lapStart = 0; this.laps = []; this.msg = ''; this.msgT = -9; }
-    nextGate() { const i = this.course.gates.findIndex(g => !g.passed); return i < 0 ? null : i; }
+    constructor(course, tracker, raceLaps = 0) {
+      this.course = course; this.tracker = tracker; this.edit = false; this.sel = course.gates.length - 1; this.msg = ''; this.msgT = -9;
+      this.game = new Game(course, raceLaps);
+    }
+    get laps() { return this.game.laps; }
+    nextGate() { return this.game.nextGate(); }
     say(m, now) { this.msg = m; this.msgT = now; }
     step(detections, now) {
-      if (!this.lapStart) this.lapStart = now;
       const status = this.tracker.update(detections, now);
-      let ni = this.nextGate();
-      if (this.tracker.pose && !this.edit && status !== 'lost' && ni !== null &&
-        this.course.gates[ni].checkPass(this.tracker.position())) {
-        ni = this.nextGate();
-        if (ni === null) { this.laps.push(now - this.lapStart); this.say('LAP ' + this.laps[this.laps.length - 1].toFixed(2) + ' s', now); }
-      }
+      if (!this.edit) this.game.update(status, this.tracker.pose ? this.tracker.position() : null, now);
       return status;
     }
-    restart(now) { this.course.restart(); this.lapStart = now; }
+    restart(now) { this.game.restart(now); }
     key(k, now) {
       const gates = this.course.gates, sc = this.course.scale;
       if (k === 'e') { this.edit = !this.edit; this.restart(now); return; }
@@ -346,12 +585,19 @@
         const a = (g.yaw || 0) * Math.PI / 180, f = [-Math.sin(a), Math.cos(a)], r = [Math.cos(a), Math.sin(a)];
         const d = { i: f, k: mul(f, -1), l: r, j: mul(r, -1) }[k];
         g.pos = [+(g.pos[0] + d[0] * 0.05).toFixed(3), +(g.pos[1] + d[1] * 0.05).toFixed(3)];
-      } else if (k === 'u' || k === 'o') g.z0 = +Math.max(0, (g.z0 || 0) + (k === 'o' ? 0.05 : -0.05)).toFixed(3);
-      else if (k === '-' || k === '=') { const f = k === '=' ? 1.15 : 1 / 1.15; g.w = +((g.w || 0.16) * f).toFixed(3); g.h = +((g.h || 0.16) * f).toFixed(3); }
+      } else if (k === 'u' || k === 'o') {
+        const d = k === 'o' ? 0.05 : -0.05;
+        if (GATE_DEF[g.type]) g.zc = +Math.max(0, (g.zc !== undefined ? g.zc : GATE_DEF[g.type][1]) + d).toFixed(3);
+        else g.z0 = +Math.max(0, (g.z0 || 0) + d).toFixed(3);
+      } else if (k === '-' || k === '=') {
+        const f = k === '=' ? 1.15 : 1 / 1.15;
+        if (GATE_DEF[g.type]) g.size = +((g.size || GATE_DEF[g.type][0]) * f).toFixed(3);
+        g.w = +((g.w || 0.16) * f).toFixed(3); g.h = +((g.h || 0.16) * f).toFixed(3);
+      }
       else if (k === 'x') { gates.splice(this.sel, 1); this.sel = gates.length ? Math.min(this.sel, gates.length - 1) : null; }
     }
   }
 
-  const api = { BUILTIN, Course, Gate, Tracker, Session, camera, markerCorners, projectPx, rodrigues, rvecOf, homography };
+  const api = { BUILTIN, Course, Gate, Tracker, Session, Game, Track, gatePieces, GATE_DEF, UPCOMING, NEXT, PASSED, camera, markerCorners, projectPx, distort, rodrigues, rvecOf, homography };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ARCore = api;
 })(this);
