@@ -64,7 +64,7 @@ APK: [Releases](https://github.com/devilcg/goggles2-android-bridge/releases/late
   <img src="docs/web-gate-kit-practice.png" width="49%" alt="웹 버전 연습 모드: START 통과 직후 GO!">
   <img src="docs/web-gate-kit-race.png" width="49%" alt="웹 버전 레이스 모드: 카운트다운 중 FALSE START">
 </p>
-<p align="center"><sub>웹 버전: 연습 모드 START 통과 직후(왼쪽), 레이스 모드 카운트다운 중 FALSE START(오른쪽)</sub></p>
+<p align="center"><sub>웹 버전 실행 화면: 바닥의 마커를 실제로 인식해서 나온 게이트다 (연습 모드 START 통과 직후 / 레이스 카운트다운 중 FALSE START). 휴대폰 앱도 같은 기능이고, 드론 영상 위에 이 게이트가 나타난다.</sub></p>
 
 ## 코스 (22개)
 

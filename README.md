@@ -58,7 +58,7 @@ sends the picture to the goggles on its own. APK: [Releases](https://github.com/
   <img src="docs/web-gate-kit-practice.png" width="49%" alt="Web version, practice: GO! after the start gate">
   <img src="docs/web-gate-kit-race.png" width="49%" alt="Web version, race: FALSE START during the countdown">
 </p>
-<p align="center"><sub>Web version: practice just after the start gate (left), race countdown with a false start (right)</sub></p>
+<p align="center"><sub>Web version running: the gates come from real marker detection on the floor markers (practice just after the start gate / race countdown with a false start). The phone app does the same, and the gates appear over the drone video.</sub></p>
 
 ## How it works
 
