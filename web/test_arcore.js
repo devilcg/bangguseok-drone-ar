@@ -92,4 +92,45 @@ check('prediction carries the pose through a short blur gap', () => {
   assert.strictEqual(tr.update([], 0.18), 'holding');                     // 2 frames later, no marker
   assert(Math.abs(tr.position()[0] - 0.12) < 0.02, tr.position());        // kept moving to x = 0.12
 });
+check('gate kit openings (same rules as the app)', () => {
+  const G = t => new A.Gate({ type: t, pos: [0, 0], yaw: 0 }, 1);
+  const through = (g, s, z) => { g.lastSide = null; g.checkPass([s, -0.2, z]); return g.checkPass([s, 0.2, z]); };
+  assert(through(G('ring'), 0, 0.62)); assert(!through(G('ring'), 0, 0.3));
+  assert(through(G('small'), 0.05, 0.23)); assert(!through(G('small'), 0, 0.45));
+  assert(through(G('cube'), 0.1, 0.42));
+  const d = G('double'); assert(through(d, 0, d.zcTop)); assert(!through(d, 0, d.zc)); assert(d.zcTop > 0.7 && d.zcTop < 0.8);
+  assert(through(G('flag'), 0.4, 0.5)); assert(!through(G('flag'), -0.4, 0.5));
+  assert(through(G('hex'), 0, 0.33)); assert(through(G('square'), 0.1, 0.36)); assert(!through(G('square'), 0.4, 0.36));
+  for (const t of Object.keys(A.GATE_DEF).concat(['frame'])) for (const st of [0, 1, 2]) {
+    const p = A.gatePieces(new A.Gate({ type: t, pos: [0, 0], yaw: 30, w: 0.3, h: 0.3 }, 1), st);
+    assert(p.length >= 3, t); assert(p.every(q => q.pts.every(x => x.every(Number.isFinite))), t);
+  }
+});
+const room01 = JSON.parse(require('fs').readFileSync(__dirname + '/../courses/aerorush_room01.json', 'utf8'));
+const flyLine = (c, game, laps, t0) => {                    // camera along the racing line
+  const tr = new A.Track(c); let t = t0;
+  for (let k = 0; k < laps; k++) for (const p of tr.pts) { t += 0.05; game.update('tracking', p, t); }
+  return t;
+};
+check('Room Circuit 01: flying the racing line counts every gate and the laps', () => {
+  const c = new A.Course(room01), tr = new A.Track(c);
+  assert(tr.length > 14 && tr.length < 17, tr.length); assert.strictEqual(tr.gateAt.length, 7);
+  const game = new A.Game(c, 0); flyLine(c, game, 3, 0);
+  assert.strictEqual(game.laps.length, 1); const s = game.snapshot(100);
+  assert.strictEqual(s.gatesDone, 7);                     // all seven passed again in the next lap
+});
+check('race: countdown, false start, laps, finish, result, next countdown', () => {
+  const c = new A.Course(room01), game = new A.Game(c, 2), g0 = c.gates[0];
+  const before = A.Track ? add3(g0.centre(), g0.n, -0.4) : null;
+  function add3(a, n, k) { return [a[0] + n[0] * k, a[1] + n[1] * k, a[2]]; }
+  let t = 0; const hover = secs => { for (let e = 0; e < secs; e += 0.1) { t += 0.1; game.update('tracking', before, t); } };
+  hover(1.2); assert.strictEqual(game.snapshot(t).phase, 'countdown'); assert.strictEqual(game.snapshot(t).countdown, 3);
+  t += 0.1; game.update('tracking', add3(g0.centre(), g0.n, 0.3), t);       // through the start before GO
+  assert.strictEqual(game.snapshot(t).toast, 'FALSE START');
+  hover(3.2); assert.strictEqual(game.snapshot(t).phase, 'racing');
+  t = flyLine(c, game, 3, t);
+  const s = game.snapshot(t); assert.strictEqual(s.phase, 'finished'); assert.strictEqual(s.lapTimes.length, 2);
+  let saw = false; for (let k = 0; k < 120 && !saw; k++) { hover(0.1); saw = game.snapshot(t).phase === 'countdown'; }
+  assert(saw);                                             // result card, then the next countdown
+});
 console.log(n + ' passed');
