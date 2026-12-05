@@ -9,7 +9,9 @@
 
 **오픈소스(MIT)이고 누구나 개발에 참여할 수 있다.** 포크해서 코스를 추가하거나, 추적을 개선하거나, 다른 고글·수신기를 지원하고 풀 리퀘스트를 보내 주세요. 자세한 방법은 [English README의 Contributing](README.md#contributing).
 
-## 지금 되는 것 (2026-12-05)
+## 지금 되는 것 (2026-12-06)
+
+- **휴대폰 앱 버전**: [고글2 브리지 앱](https://github.com/devilcg/goggles2-android-bridge)에서 PC 없이 MR 게이트·레이스 모드 ([아래](#휴대폰-앱-버전-pc-없이-고글2로))
 
 - 웹캠 영상 + ArUco 마커 기준 가상 게이트 합성, 통과 판정, 랩타임·베스트랩 (`mr_gates.py`)
 - **코스 파일**(courses/*.json)과 **게이트 편집기**: 카메라로 바닥을 보며 게이트 놓기·돌리기·옮기기·높이기·저장
@@ -32,6 +34,28 @@
 - "고글용 전체화면" 후 shramko-goggles-link / bridge_goggles2.py 로 고글에 전송
 - 파이썬 버전(mr_gates.py)과 같은 코스 파일·좌표계를 쓴다. 마커 인식은 [js-aruco2](https://github.com/damianofalcioni/js-aruco2)(MIT), 위치 계산·게이트·편집기는 `web/arcore.js`
 - 테스트: `node web/test_arcore.js` (위치 추정, 흔들림 필터, 게이트 통과, 편집기)
+
+## 휴대폰 앱 버전 (PC 없이 고글2로)
+
+방구석 드론 AR이 **[고글2 안드로이드 브리지](https://github.com/devilcg/goggles2-android-bridge) 앱 안에** 들어갔다.
+휴대폰에 아날로그 수신기와 DJI Goggles 2만 꽂으면 마커 인식, 게이트 합성, 고글 송출까지 폰 혼자 한다.
+APK: [Releases](https://github.com/devilcg/goggles2-android-bridge/releases/latest).
+
+<p align="center">
+  <img src="docs/app-room-circuit-01-map.jpg" width="49%" alt="AERORUSH Room Circuit 01 코스 설계도">
+  <img src="docs/app-room-circuit-01-fpv.jpg" width="49%" alt="출발 직전 고글 화면">
+</p>
+<p align="center"><sub>AERORUSH Room Circuit 01: 코스 설계도와 출발 직전 고글 화면 (디자인 시안 렌더링)</sub></p>
+
+- **게이트 키트**: 폴 링(START), 체커 링, 큐브, 2단 더블(위로), 플래그(돌아서), 육각·사각 LED. 다음 게이트는 시안
+  네온 + NEXT, 통과하면 초록. 바닥에 레이싱 라인 점선.
+- **게임 스타일 OSD**: 골드 랩타임, BEST, 미니맵(내 드론 위치), 랩·게이트 알약, 출발 게이트 위 랩 보드, GO! / BEST LAP.
+- **연습 / 레이스 모드**: 레이스(3·5랩)는 3·2·1 카운트다운, FALSE START, FINAL LAP, 결승 결과 카드.
+- **코스**: 기본 코스 **AERORUSH Room Circuit 01**(15.4m, 게이트 7개, 20cm 마커 6장) + 이 저장소의 코스 22개.
+  마커는 이 저장소에서 인쇄: 웹 버전 *Print markers*(그룹 "AERORUSH gate kit") 또는
+  `python mr_gates.py --course courses/aerorush_room01.json --print-markers`.
+- 코스 파일 형식은 같다. 앱은 게이트마다 `type`(ring, small, cube, double, flag, hex, square), `zc`, `size`, `take`와
+  레이싱 라인 `line`을 더 읽는다. PC·웹 버전은 이 값들을 무시하고 사각 프레임으로 그린다.
 
 ## 코스 (22개)
 
@@ -176,7 +200,8 @@ pip install pytest && python -m pytest -q tests
 - [ ] **드론 영상 입력**: 아날로그 타이니훕 + 5.8GHz UVC 수신기 (웹은 꽂으면 자동 인식) → 장비·마커 크기: [docs/HARDWARE.ko.md](docs/HARDWARE.ko.md)
 - [ ] 빠른 비행: 드론 자이로(ELRS 텔레메트리) 합치기
 - [ ] 지연 측정 (카메라 → 고글 end-to-end)
-- [ ] 게임: 체크포인트 순서 표시, 베스트랩 저장, 동호회 리더보드
+- [x] **휴대폰 앱 버전**(고글2 브리지): 게이트 키트, 레이싱 라인, 게임 OSD·미니맵, 레이스 모드, Room Circuit 01 (12/06)
+- [ ] 게임: 베스트랩 저장, 동호회 리더보드, 고스트
 - [ ] 드론에듀패스 웹 시뮬레이터와 코스 공유
 
 ## 비슷한 프로젝트 (2026-12 조사)

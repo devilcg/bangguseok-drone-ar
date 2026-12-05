@@ -26,6 +26,29 @@ Started by the Cheonan-Asan drone club AeroRush FPV (Korea) / DroneEduPass.
 - Short tracking gaps (fast flight, motion blur) are bridged by predicting the camera's motion for 0.4 s.
 - Press "full screen for goggles", then send the screen to the goggles (below).
 
+## Phone app version (no computer, into Goggles 2)
+
+The AR simulator now runs **inside the [Goggles 2 Android bridge](https://github.com/devilcg/goggles2-android-bridge)
+app**: plug an analog receiver and DJI Goggles 2 into a phone and the phone finds the markers, draws the gates and
+sends the picture to the goggles on its own. APK: [Releases](https://github.com/devilcg/goggles2-android-bridge/releases/latest).
+
+<p align="center">
+  <img src="docs/app-room-circuit-01-map.jpg" width="49%" alt="AERORUSH Room Circuit 01 course map">
+  <img src="docs/app-room-circuit-01-fpv.jpg" width="49%" alt="Goggles view before the start">
+</p>
+<p align="center"><sub>AERORUSH Room Circuit 01: course map and the goggles view before the start (design renders)</sub></p>
+
+- **Gate kit**: pole ring (start), checker ring, cube, double (take the top), flag (fly around it), LED hexagon and
+  square. The next gate glows cyan with NEXT, passed gates turn green; a dotted racing line on the floor.
+- **Game-style OSD**: gold lap time, BEST, minimap with your drone, lap and gate pills, a lap board over the start
+  gate, GO! / BEST LAP.
+- **Practice or race**: a race (3 or 5 laps) has a 3-2-1 countdown, FALSE START, FINAL LAP and a result card.
+- **Courses**: default **AERORUSH Room Circuit 01** (15.4 m, 7 gates, six 20 cm markers) plus the 22 courses of this
+  repository. Print its markers here: *Print markers* on the web version (group "AERORUSH gate kit") or
+  `python mr_gates.py --course courses/aerorush_room01.json --print-markers`.
+- Same course files. The app also reads `type` (ring, small, cube, double, flag, hex, square), `zc`, `size`, `take`
+  per gate and a racing `line`; the PC and web versions ignore them and draw square frames.
+
 ## How it works
 
 ```
@@ -177,7 +200,8 @@ python tools/detect_range.py                             # how far a 640x480 ana
 - [ ] **Real drone camera**: analog whoop + 5.8 GHz UVC receiver ([docs/HARDWARE.md](docs/HARDWARE.md))
 - [ ] Measure end-to-end latency (camera to goggles)
 - [ ] Fast flight: fuse the drone's gyro (ELRS telemetry) between marker sightings
-- [ ] Game: checkpoint arrows, saved best laps, club leaderboard, multiplayer ghosts
+- [x] **Phone app version** (Goggles 2 bridge): gate kit, racing line, game OSD and minimap, race mode, Room Circuit 01 (2026-12-06)
+- [ ] Game: saved best laps, club leaderboard, multiplayer ghosts
 - [ ] English / multi-language UI
 
 ## Contributing
