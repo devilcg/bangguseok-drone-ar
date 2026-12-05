@@ -108,6 +108,7 @@ python mr_gates.py --fullscreen                         # courses/desk.json by d
 python mr_gates.py --course courses/desk_wall.json      # upright marker
 python mr_gates.py --course courses/room.json --camera 1 --calib calib.json --fullscreen
 python mr_gates.py --course courses/big_sprint.json --camera 1 --fullscreen   # six 50 cm markers
+python mr_gates.py --course courses/aerorush_room01.json --print-markers   # AERORUSH Room Circuit 01: six 20 cm markers (gate kit in the goggles bridge app)
 python mr_gates.py --marker-cm 50 --print-markers       # any course with 50 cm markers
 ```
 
