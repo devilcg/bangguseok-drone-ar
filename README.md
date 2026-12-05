@@ -58,6 +58,15 @@ sends the picture to the goggles on its own. APK: [Releases](https://github.com/
   <img src="docs/web-gate-kit-practice.png" width="49%" alt="Web version, practice: GO! after the start gate">
   <img src="docs/web-gate-kit-race.png" width="49%" alt="Web version, race: FALSE START during the countdown">
 </p>
+<p align="center">
+  <img src="docs/web-kit-room.png" width="49%" alt="Room basic with the gate kit">
+  <img src="docs/web-kit-desk.png" width="49%" alt="Desk basic, small gate kit">
+</p>
+
+**All 23 courses use the gate kit**: gate 1 a pole ring START, floating gates hexagon / cube / ring / LED, floor gates
+cube / checker ring / LED, each opening the size and place of the old square frame (desk courses get small gates).
+Every course has a racing line; one-way courses swing round behind the start, so a lap ends back through it.
+
 <p align="center"><sub>Web version running: the gates come from real marker detection on the floor markers (practice just after the start gate / race countdown with a false start). The phone app does the same, and the gates appear over the drone video.</sub></p>
 
 ## How it works

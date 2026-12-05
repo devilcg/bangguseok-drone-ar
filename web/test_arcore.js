@@ -133,4 +133,13 @@ check('race: countdown, false start, laps, finish, result, next countdown', () =
   let saw = false; for (let k = 0; k < 120 && !saw; k++) { hover(0.1); saw = game.snapshot(t).phase === 'countdown'; }
   assert(saw);                                             // result card, then the next countdown
 });
+check('every course file: flying its racing line passes every gate and counts laps', () => {
+  const fs = require('fs'), dir = __dirname + '/../courses/';
+  for (const n of JSON.parse(fs.readFileSync(dir + 'index.json', 'utf8'))) {
+    const c = new A.Course(JSON.parse(fs.readFileSync(dir + n + '.json', 'utf8'))), tr = new A.Track(c), game = new A.Game(c, 0);
+    let t = 0; for (let L = 0; L < 3; L++) for (const q of tr.pts) { t += 0.05; game.update('tracking', q, t); }
+    assert(game.laps.length >= 1, n + ': no lap');
+    assert(c.gates.every(g => A.GATE_DEF[g.type]), n + ': a gate without a kit type');
+  }
+});
 console.log(n + ' passed');

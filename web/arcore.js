@@ -131,7 +131,12 @@
     get size() { return this.typed ? (this.spec.size || GATE_DEF[this.type][0]) * this.scale : this.w; }
     get zc() { return this.typed ? (this.spec.zc !== undefined ? this.spec.zc : GATE_DEF[this.type][1]) * this.scale : (this.spec.z0 || 0) * this.scale + this.h / 2; }
     get hexR() { return 0.26 * this.size / 0.46; }
-    get zcTop() { return this.zc + this.hexR * 0.87 + this.size / 2 + 0.03 * this.scale; }
+    get k() {                                            // size against the kit default: bands, poles and tubes scale with it
+      if (this.type === 'flag') return this.zc / 0.95;
+      if (!this.typed) return Math.max(this.w, this.h) / 0.5;
+      return this.size / (GATE_DEF[this.type][0]);
+    }
+    get zcTop() { return this.zc + this.hexR * 0.87 + this.size / 2 + 0.03 * this.k; }
     get c() {                                            // frame: bottom centre (as before); typed: middle of the opening
       if (!this.typed) { const s = this.spec; return mul([s.pos[0], s.pos[1], s.z0 || 0], this.scale); }
       return this.centre();
@@ -143,9 +148,9 @@
       return [b[0], b[1], this.zc];
     }
     topZ() {
-      const z = this.zc, s = this.size;
-      return { ring: z + s / 2 + 0.12, double: this.zcTop + s / 2 + 0.05, flag: z + 0.08, hex: z + s / 2 * 0.87 + 0.05, cube: z + s / 2 + 0.2 }[this.type]
-        || z + (this.typed ? s : this.h) / 2 + 0.05;
+      const z = this.zc, s = this.size, k = this.k;
+      return { ring: z + s / 2 + 0.12 * k, double: this.zcTop + s / 2 + 0.05 * k, flag: z + 0.08 * k, hex: z + s / 2 * 0.87 + 0.05 * k, cube: z + s / 2 + 0.2 * k }[this.type]
+        || z + (this.typed ? s : this.h) / 2 + 0.05 * k;
     }
     get u() { return mv(rotZ(this.spec.yaw || 0), [1, 0, 0]); }
     get n() { return mv(rotZ(this.spec.yaw || 0), [0, 1, 0]); }
@@ -162,25 +167,25 @@
     }
     top() { return this.typed ? [...this.base.slice(0, 2), this.topZ()] : this.corner(0, this.h + this.t * 2.5); }
     inOpening(s, z) {
-      const r = this.size / 2, zc = this.zc, circ = (dz, rr) => s * s + dz * dz < rr * rr;
+      const r = this.size / 2, zc = this.zc, k = this.k, circ = (dz, rr) => s * s + dz * dz < rr * rr;
       switch (this.type) {
-        case 'ring': return circ(z - zc, r - 0.06);
-        case 'small': return circ(z - zc, r - 0.03);
+        case 'ring': return circ(z - zc, r - 0.06 * k);
+        case 'small': return circ(z - zc, r - 0.03 * k);
         case 'hex': return circ(z - zc, r * 0.86);
-        case 'cube': return Math.abs(s) < r - 0.055 && Math.abs(z - zc) < r - 0.055;
-        case 'double': return (Math.abs(s) < r - 0.03 && Math.abs(z - this.zcTop) < r - 0.03) || (this.spec.take === 'any' && circ(z - zc, this.hexR * 0.86));
-        case 'flag': return s > 0.05 && s < this.size && z > 0 && z < 1.6;
+        case 'cube': return Math.abs(s) < r - 0.055 * k && Math.abs(z - zc) < r - 0.055 * k;
+        case 'double': return (Math.abs(s) < r - 0.03 * k && Math.abs(z - this.zcTop) < r - 0.03 * k) || (this.spec.take === 'any' && circ(z - zc, this.hexR * 0.86));
+        case 'flag': return s > 0.05 * k && s < this.size && z > 0 && z < 1.7 * zc;
         case 'square': return Math.abs(s) < r && Math.abs(z - zc) < r;
         default: return Math.abs(s) < this.w / 2 && z > 0 && z < this.h;
       }
     }
-    checkPass(cam) {
+    crossed(cam) {                                       // crossed the plane inside the opening since the last call
       const d = sub(cam, this.typed ? this.base : this.c), side = dot(d, this.n);
       const crossed = this.lastSide !== null && (this.lastSide < 0) !== (side < 0);
       this.lastSide = side;
-      if (crossed && this.inOpening(dot(d, this.u), this.typed ? cam[2] : d[2])) { this.passed = true; return true; }
-      return false;
+      return crossed && this.inOpening(dot(d, this.u), this.typed ? cam[2] : d[2]);
     }
+    checkPass(cam) { if (!this.crossed(cam)) return false; this.passed = true; return true; }
   }
 
   // ---------- the look of each gate type: pieces in world coordinates (same as the app's GateModel) ----------
@@ -203,7 +208,7 @@
   const roundRect = (w, h) => rounded([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], Math.min(w, h) * 0.2, 8);
 
   function gatePieces(g, state) {
-    const out = [], a = state === PASSED ? 0.5 : 1, b = g.base, u = g.u, n = g.n;
+    const out = [], a = state === PASSED ? 0.5 : 1, b = g.base, u = g.u, n = g.n, K = g.k;
     const at = (s, z, o = 0) => [b[0] + u[0] * s + n[0] * o, b[1] + u[1] * s + n[1] * o, z];
     const col = (c, al = a) => [c[0], c[1], c[2], al];
     const poly = (c, ...pts) => out.push({ kind: 'poly', pts, color: col(c) });
@@ -216,8 +221,8 @@
       const o = [], i = [];
       for (let k = 0; k <= segs; k++) { const t = 2 * Math.PI * k / segs; o.push(P(outer, t)); i.push(P(inner, t)); }
       for (let k = 0; k < segs; k++) poly(colour(k, segs), o[k], o[k + 1], i[k + 1], i[k]);
-      for (let k = 0; k < segs; k++) { line(C.black, 0.005, o[k], o[k + 1]); line(C.black, 0.005, i[k], i[k + 1]); }
-      if (state === NEXT) out.push({ kind: 'line', pts: [...Array(segs)].map((_, k) => P(outer + 0.012, 2 * Math.PI * k / segs)), color: [...C.cyan, 1], width: 0.012, glow: 1.4, closed: true });
+      for (let k = 0; k < segs; k++) { line(C.black, 0.005 * K, o[k], o[k + 1]); line(C.black, 0.005 * K, i[k], i[k + 1]); }
+      if (state === NEXT) out.push({ kind: 'line', pts: [...Array(segs)].map((_, k) => P(outer + 0.012 * K, 2 * Math.PI * k / segs)), color: [...C.cyan, 1], width: 0.012 * K, glow: 1.4, closed: true });
     };
     const near = (d, list, w) => list.some(c => Math.abs(d - c) < w);
     const racing = (k, nn) => near((k + 0.5) / nn * 360, [0, 90, 180, 270, 360], 18) ? C.red : C.white;
@@ -226,44 +231,44 @@
       let bottom = Infinity, half = 0;
       const loop = outline.map(([s, z]) => { bottom = Math.min(bottom, zc + z); half = Math.max(half, Math.abs(s)); return at(s, zc + z); });
       if (stand) {
-        shadow(half * 1.05, 0.08);
-        poly(C.black, at(-0.08, 0.003, -0.05), at(0.08, 0.003, -0.05), at(0.08, 0.04, 0.05), at(-0.08, 0.04, 0.05));
-        if (bottom > 0.05) line(C.dark, 0.014, at(0, 0.04), at(0, bottom));
+        shadow(half * 1.05, 0.08 * K);
+        poly(C.black, at(-0.08 * K, 0.003 * K, -0.05 * K), at(0.08 * K, 0.003 * K, -0.05 * K), at(0.08 * K, 0.04 * K, 0.05 * K), at(-0.08 * K, 0.04 * K, 0.05 * K));
+        if (bottom > 0.05 * K) line(C.dark, 0.014 * K, at(0, 0.04 * K), at(0, bottom));
       }
-      neon(c, 0.03, loop);
+      neon(c, 0.03 * K, loop);
     };
     const R = g.size / 2, zc = g.zc;
     switch (g.type) {
       case 'ring':
-        shadow(R + 0.07, 0.06);
+        shadow(R + 0.07 * K, 0.06 * K);
         for (const s of [-1, 1]) {
-          line(C.dark, 0.012, at(s * (R + 0.015), 0), at(s * (R + 0.015), zc + 0.12));
-          line(C.dark, 0.01, at(s * (R + 0.015), 0.005, -0.08), at(s * (R + 0.015), 0.005, 0.08));
-          poly(C.black, at(s * R, zc - 0.12), at(s * (R + 0.03), zc - 0.12), at(s * (R + 0.03), zc + 0.12), at(s * R, zc + 0.12));
+          line(C.dark, 0.012 * K, at(s * (R + 0.015 * K), 0), at(s * (R + 0.015 * K), zc + 0.12 * K));
+          line(C.dark, 0.01 * K, at(s * (R + 0.015 * K), 0.005 * K, -0.08 * K), at(s * (R + 0.015 * K), 0.005 * K, 0.08 * K));
+          poly(C.black, at(s * R, zc - 0.12 * K), at(s * (R + 0.03 * K), zc - 0.12 * K), at(s * (R + 0.03 * K), zc + 0.12 * K), at(s * R, zc + 0.12 * K));
         }
-        band(zc, R, R - 0.06, 2, 0, 48, racing); break;
+        band(zc, R, R - 0.06 * K, 2, 0, 48, racing); break;
       case 'small':
-        shadow(R + 0.03, 0.05);
-        poly(C.black, at(-0.07, 0.003, -0.04), at(0.07, 0.003, -0.04), at(0.07, 0.04, 0.04), at(-0.07, 0.04, 0.04));
-        if (zc - R > 0.04) line(C.dark, 0.012, at(0, 0), at(0, zc - R));
-        band(zc, R, R - 0.03, 2, 0, 36, k => k % 2 ? C.white : C.red); break;
+        shadow(R + 0.03 * K, 0.05 * K);
+        poly(C.black, at(-0.07 * K, 0.003 * K, -0.04 * K), at(0.07 * K, 0.003 * K, -0.04 * K), at(0.07 * K, 0.04 * K, 0.04 * K), at(-0.07 * K, 0.04 * K, 0.04 * K));
+        if (zc - R > 0.04 * K) line(C.dark, 0.012 * K, at(0, 0), at(0, zc - R));
+        band(zc, R, R - 0.03 * K, 2, 0, 36, k => k % 2 ? C.white : C.red); break;
       case 'cube':
-        shadow(R + 0.1, R + 0.1);
-        for (const sx of [-1, 1]) for (const sy of [-1, 1]) line(C.dark, 0.01, at(sx * R, 0, sy * R), at(sx * R, zc + 0.2, sy * R));
-        for (const off of [-R, R]) { band(zc, R, R - 0.055, 4, off, 40, stripes); band(zc, R, R - 0.055, 4, off, 40, stripes, false); }
+        shadow(R + 0.1 * K, R + 0.1 * K);
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) line(C.dark, 0.01 * K, at(sx * R, 0, sy * R), at(sx * R, zc + 0.2 * K, sy * R));
+        for (const off of [-R, R]) { band(zc, R, R - 0.055 * K, 4, off, 40, stripes); band(zc, R, R - 0.055 * K, 4, off, 40, stripes, false); }
         break;
       case 'double': {
         led(hexagon(g.hexR), zc, C.magenta, true);
         const top = zc + g.hexR * 0.87;
-        line(C.black, 0.012, at(-0.06, top - 0.02), at(-0.06, top + 0.05)); line(C.black, 0.012, at(0.06, top - 0.02), at(0.06, top + 0.05));
+        line(C.black, 0.012 * K, at(-0.06 * K, top - 0.02 * K), at(-0.06 * K, top + 0.05 * K)); line(C.black, 0.012 * K, at(0.06 * K, top - 0.02 * K), at(0.06 * K, top + 0.05 * K));
         led(roundRect(g.size, g.size), g.zcTop, C.violet, false); break;
       }
       case 'flag': {
-        line(C.dark, 0.01, at(-0.12, 0.005), at(0.12, 0.005)); line(C.dark, 0.01, at(0, 0.005, -0.12), at(0, 0.005, 0.12));
-        line(C.dark, 0.011, at(0, 0), at(0, zc));
-        poly(C.red, at(0, zc), ...[...Array(11)].map((_, k) => at(-(0.16 * Math.sin(Math.PI * k / 10) + 0.02 * k / 10), zc - 0.5 * k / 10)));
-        poly(C.white, at(0, zc - 0.06), at(-0.11, zc - 0.16), at(-0.11, zc - 0.3), at(0, zc - 0.36));
-        const r = Math.min(0.5, g.size * 0.4), c = state === NEXT ? C.cyan : C.gold;
+        line(C.dark, 0.01 * K, at(-0.12 * K, 0.005 * K), at(0.12 * K, 0.005 * K)); line(C.dark, 0.01 * K, at(0, 0.005 * K, -0.12 * K), at(0, 0.005 * K, 0.12 * K));
+        line(C.dark, 0.011 * K, at(0, 0), at(0, zc));
+        poly(C.red, at(0, zc), ...[...Array(11)].map((_, k) => at(-(0.16 * K * Math.sin(Math.PI * k / 10) + 0.02 * K * k / 10), zc - 0.5 * K * k / 10)));
+        poly(C.white, at(0, zc - 0.06 * K), at(-0.11 * K, zc - 0.16 * K), at(-0.11 * K, zc - 0.3 * K), at(0, zc - 0.36 * K));
+        const r = Math.min(0.5 * K, g.size * 0.4), c = state === NEXT ? C.cyan : C.gold;
         for (let k = 0; k < 14; k++) {
           const t0 = (-100 + k * 20) * Math.PI / 180, t1 = t0 + 11 * Math.PI / 180;
           out.push({ kind: 'line', pts: [at(r * Math.cos(t0), 0.004, r * Math.sin(t0)), at(r * Math.cos(t1), 0.004, r * Math.sin(t1))], color: col(c), width: 0.012, glow: state === NEXT ? 1.4 : 0.8, closed: false });
@@ -342,13 +347,16 @@
     }
     fly(cam, now) {
       let g = this.course.gates;
-      if (!g.length || this.phase === 'waiting' || this.phase === 'finished') return;
+      if (!g.length) return;
+      const hit = g.map(x => x.crossed(cam));              // every gate follows the camera: close gates still see it
+      if (this.phase === 'waiting' || this.phase === 'finished') return;
       if (this.phase === 'countdown') {
-        if (g[0].checkPass(cam)) { g[0].passed = false; this.countStart = now; this.say('FALSE START', false, now); }
+        if (hit[0]) { this.countStart = now; this.say('FALSE START', false, now); }
         return;
       }
       const target = this.nextGate();
-      if (!g[target].checkPass(cam)) return;
+      if (!hit[target]) return;
+      g[target].passed = true;
       if (!this.started) {
         this.started = true; this.lap = 1; this.lapStart = now;
         if (this.phase === 'practice') this.say('GO!', true, now); else if (this.raceLaps === 1) this.say('FINAL LAP', true, now);
