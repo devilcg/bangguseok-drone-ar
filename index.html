@@ -130,8 +130,8 @@ let BUILT = ARCore.BUILTIN;
 
 // ---- courses ----
 function courseList() { return Object.assign({}, BUILT, store.get('bgd-courses', {})); }
-const GROUPS = [['desk', 'Desk (marker 0 flat)'], ['wall', 'Upright marker (marker 0 standing)'], ['room', 'Room (four 20 cm markers)'], ['big', 'Big markers, fast flying (six 50 cm)'], ['', 'My courses']];
-function groupOf(k, c) { if (!BUILT[k]) return ''; return k === 'desk_wall' || k.startsWith('wall') ? 'wall' : k.startsWith('room') ? 'room' : k.startsWith('big') ? 'big' : 'desk'; }
+const GROUPS = [['desk', 'Desk (marker 0 flat)'], ['wall', 'Upright marker (marker 0 standing)'], ['room', 'Room (four 20 cm markers)'], ['big', 'Big markers, fast flying (six 50 cm)'], ['aerorush', 'AERORUSH gate kit (six 20 cm, app gates)'], ['', 'My courses']];
+function groupOf(k, c) { if (!BUILT[k]) return ''; return k === 'desk_wall' || k.startsWith('wall') ? 'wall' : k.startsWith('room') ? 'room' : k.startsWith('big') ? 'big' : k.startsWith('aerorush') ? 'aerorush' : 'desk'; }
 function fillCourses(pick) {
   const list = courseList(), sel = $('courseSel');
   sel.innerHTML = '';

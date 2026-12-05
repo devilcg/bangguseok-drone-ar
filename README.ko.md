@@ -113,6 +113,7 @@ python mr_gates.py --fullscreen                          # 기본 코스 courses
 python mr_gates.py --course courses/desk_wall.json       # 마커를 세워서 (폰을 들거나 벽에 붙여서)
 python mr_gates.py --course courses/room.json --print-markers   # 방 코스: 20cm 마커 4장
 python mr_gates.py --course courses/big_sprint.json --camera 1 --fullscreen   # 큰 마커 코스: 50cm 6장
+python mr_gates.py --course courses/aerorush_room01.json --print-markers   # AERORUSH Room Circuit 01 마커 6장(20cm); 게이트 키트는 고글 브리지 앱에서
 python mr_gates.py --marker-cm 50 --print-markers        # 어떤 코스든 마커를 50cm로
 ```
 
